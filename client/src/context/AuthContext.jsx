@@ -44,7 +44,7 @@ export const AuthProvider = ({ children }) => {
     if (!token) return;
     try {
       const data = await apiService.getWalletBalance();
-      if (data.success && typeof data.walletBalance === 'number') {
+      if (data && data.success && typeof data.walletBalance === 'number') {
         setUser(prev => {
           if (!prev) return prev;
           if (prev.walletBalance !== data.walletBalance) {
@@ -61,15 +61,14 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     loadUser();
 
-    // Auto-refresh balance every 3 seconds so new deposits reflect instantly without page reload
+    // Auto-refresh balance every 5 seconds without freezing
     const interval = setInterval(() => {
       const token = localStorage.getItem('roblox_token');
       if (token) {
         refreshBalance();
       }
-    }, 3000);
+    }, 5000);
 
-    // Refresh immediately when returning to the tab
     const handleFocus = () => {
       const token = localStorage.getItem('roblox_token');
       if (token) {
@@ -83,6 +82,34 @@ export const AuthProvider = ({ children }) => {
       window.removeEventListener('focus', handleFocus);
     };
   }, []);
+
+  const login = async (credentials) => {
+    const data = await apiService.login(credentials);
+    if (data.success) {
+      localStorage.setItem('roblox_token', data.token);
+      setUser(data.user);
+      setAuthModal(null);
+      showToast(data.message || '¡Bienvenido de nuevo!');
+      return data;
+    }
+  };
+
+  const register = async (userData) => {
+    const data = await apiService.register(userData);
+    if (data.success) {
+      localStorage.setItem('roblox_token', data.token);
+      setUser(data.user);
+      setAuthModal(null);
+      showToast(data.message || '¡Cuenta creada exitosamente!');
+      return data;
+    }
+  };
+
+  const logout = () => {
+    localStorage.removeItem('roblox_token');
+    setUser(null);
+    showToast('Has cerrado sesión correctamente.', 'success');
+  };
 
   return (
     <AuthContext.Provider value={{
