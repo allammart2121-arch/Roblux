@@ -1,21 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Gift } from 'lucide-react';
 import { apiService } from '../services/api';
-import RobuxCalculator from '../components/RobuxCalculator';
 import ProductCard from '../components/ProductCard';
 
 export default function CatalogPage() {
   const [usdtRate, setUsdtRate] = useState(() => {
     const cached = localStorage.getItem('cached_usdt_rate');
     return cached ? parseFloat(cached) : 792;
-  });
-  const [robuxUnitPrice, setRobuxUnitPrice] = useState(() => {
-    const cached = localStorage.getItem('cached_robux_unit_price');
-    return cached ? parseFloat(cached) : 0.01;
-  });
-  const [robuxExtraFee, setRobuxExtraFee] = useState(() => {
-    const cached = localStorage.getItem('cached_robux_extra_fee');
-    return cached ? parseFloat(cached) : 0.60;
   });
   const [giftCardsCatalogActive, setGiftCardsCatalogActive] = useState(true);
   const [giftCards, setGiftCards] = useState([]);
@@ -31,20 +22,6 @@ export default function CatalogPage() {
             if (!isNaN(r) && r > 0) {
               setUsdtRate(prev => (prev !== r ? r : prev));
               localStorage.setItem('cached_usdt_rate', String(r));
-            }
-          }
-          if (s.robuxUnitPrice !== undefined) {
-            const u = parseFloat(s.robuxUnitPrice);
-            if (!isNaN(u) && u >= 0) {
-              setRobuxUnitPrice(prev => (prev !== u ? u : prev));
-              localStorage.setItem('cached_robux_unit_price', String(u));
-            }
-          }
-          if (s.robuxExtraFee !== undefined) {
-            const f = parseFloat(s.robuxExtraFee);
-            if (!isNaN(f) && f >= 0) {
-              setRobuxExtraFee(prev => (prev !== f ? f : prev));
-              localStorage.setItem('cached_robux_extra_fee', String(f));
             }
           }
           if (typeof s.giftCardsCatalogActive === 'boolean') {
@@ -121,8 +98,8 @@ export default function CatalogPage() {
             color: '#FFF',
             marginBottom: '1rem'
           }}>
-            Recarga <span style={{ color: 'var(--primary)' }}>Robux</span> Oficiales <br />
-            <span style={{ color: '#9BB8CD' }}>Acreditación Directa e Instantánea</span>
+            Gift Cards <span style={{ color: 'var(--primary)' }}>Robux</span> Oficiales <br />
+            <span style={{ color: '#9BB8CD' }}>Entrega Digital e Instantánea</span>
           </h1>
 
           <p style={{
@@ -138,62 +115,63 @@ export default function CatalogPage() {
         </div>
       </section>
 
-      {/* ROBUX INTERACTIVE CALCULATOR */}
-      <section className="container" style={{ marginTop: '2.5rem' }}>
-        <RobuxCalculator
-          usdtRate={usdtRate}
-          robuxUnitPrice={robuxUnitPrice}
-          robuxExtraFee={robuxExtraFee}
-        />
-      </section>
-
       {/* GIFT CARDS ROBLOX CATALOG */}
-      {giftCardsCatalogActive && giftCards.length > 0 && (
-        <section className="container" style={{ marginTop: '1.5rem' }}>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '0.75rem',
-            marginBottom: '1.5rem'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '12px',
-                background: 'rgba(56, 189, 248, 0.15)',
-                border: '1px solid rgba(56, 189, 248, 0.35)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--primary)'
-              }}>
-                <Gift size={22} />
-              </div>
-              <div>
-                <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#FFF', margin: 0 }}>
-                  Gift Cards Oficiales de Roblox
-                </h2>
-                <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', margin: 0 }}>
-                  Tarjetas digitales con código canjeable directo por Robux en tu cuenta
-                </p>
+      <section className="container" style={{ marginTop: '2.5rem' }}>
+        {giftCardsCatalogActive && giftCards.length > 0 ? (
+          <>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.75rem',
+              marginBottom: '1.5rem'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div style={{
+                  width: '42px',
+                  height: '42px',
+                  borderRadius: '12px',
+                  background: 'rgba(56, 189, 248, 0.15)',
+                  border: '1px solid rgba(56, 189, 248, 0.35)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--primary)'
+                }}>
+                  <Gift size={22} />
+                </div>
+                <div>
+                  <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#FFF', margin: 0 }}>
+                    Gift Cards Oficiales de Roblox
+                  </h2>
+                  <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', margin: 0 }}>
+                    Tarjetas digitales con código canjeable directo por Robux en tu cuenta
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-            gap: '1.25rem'
-          }}>
-            {giftCards.map(card => (
-              <ProductCard key={card.id} product={card} usdtRate={usdtRate} />
-            ))}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+              gap: '1.25rem'
+            }}>
+              {giftCards.map(card => (
+                <ProductCard key={card.id} product={card} usdtRate={usdtRate} />
+              ))}
+            </div>
+          </>
+        ) : (
+          <div className="glass-card" style={{ textAlign: 'center', padding: '3rem 1.5rem', color: 'var(--text-muted)' }}>
+            <Gift size={42} color="var(--primary)" style={{ marginBottom: '0.75rem', opacity: 0.75 }} />
+            <h3 style={{ color: '#FFF', marginBottom: '0.4rem' }}>Catálogo en actualización</h3>
+            <p style={{ fontSize: '0.88rem', margin: 0 }}>
+              Muy pronto habrá nuevas Gift Cards disponibles.
+            </p>
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
     </div>
   );
