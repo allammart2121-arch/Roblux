@@ -23,7 +23,10 @@ exports.createOrder = async (req, res, next) => {
       let product = db.getProductById(item.productId);
       if (!product && item.productId && item.productId.startsWith('robux-custom-')) {
         const robuxAmt = parseInt(item.productId.replace('robux-custom-', ''), 10) || 50;
-        const customPrice = Number(((robuxAmt * 0.01) + 0.10).toFixed(2));
+        const settings = db.getSettings();
+        const unitPrice = typeof settings.robuxUnitPrice === 'number' ? settings.robuxUnitPrice : 0.01;
+        const extraFee = typeof settings.robuxExtraFee === 'number' ? settings.robuxExtraFee : 0.60;
+        const customPrice = Number(((robuxAmt * unitPrice) + extraFee).toFixed(2));
         product = {
           id: item.productId,
           title: item.title || `${robuxAmt} Robux`,
@@ -31,7 +34,7 @@ exports.createOrder = async (req, res, next) => {
           subcategory: 'Robux',
           price: customPrice,
           stock: 99999,
-          imageUrl: item.imageUrl || 'https://images.unsplash.com/photo-1614680376593-902f749f7cfc?auto=format&fit=crop&w=600&q=80',
+          imageUrl: item.imageUrl || '',
           deliveryTime: 'Instantánea (1-5 min)'
         };
       }

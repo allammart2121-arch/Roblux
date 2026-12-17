@@ -1,4 +1,4 @@
-const CACHE_NAME = 'robux-shop-pwa-v4';
+const CACHE_NAME = 'robux-shop-pwa-v5';
 const urlsToCache = [
   '/',
   '/index.html',
@@ -31,6 +31,11 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  // Never intercept or cache API calls (rates, prices, wallet, catalog)
+  if (event.request.url.includes('/api/')) {
+    return;
+  }
+
   event.respondWith(
     fetch(event.request).catch(() => {
       return caches.match(event.request);

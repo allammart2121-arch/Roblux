@@ -3,21 +3,26 @@ import { Calculator, Zap, ShoppingCart, ArrowRight, ShieldCheck, Sparkles, Plus,
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 
-export default function RobuxCalculator({ usdtRate = 792 }) {
+export default function RobuxCalculator({ usdtRate = 792, robuxUnitPrice = 0.01, robuxExtraFee = 0.60 }) {
   const { addToCart } = useCart();
   const { showToast } = useAuth();
 
   const [robuxAmount, setRobuxAmount] = useState(50);
 
-  // Formula: Base 50 Robux = $0.50 + $0.10 = $0.60 ($0.01 per Robux + $0.10 USD)
+  const unitPriceNum = !isNaN(parseFloat(robuxUnitPrice)) ? parseFloat(robuxUnitPrice) : 0.01;
+  const extraFeeNum = !isNaN(parseFloat(robuxExtraFee)) ? parseFloat(robuxExtraFee) : 0.60;
+
+  // Formula: (Robux * unitPrice) + extraFee (default: $0.01/R$ + $0.60 USD extra)
   const calculatePriceUsd = (amount) => {
-    const r = Math.max(1, parseInt(amount, 10) || 0);
-    const usd = (r * 0.01) + 0.10;
+    const r = parseInt(amount, 10);
+    if (isNaN(r) || r <= 0) return 0;
+    const usd = (r * unitPriceNum) + extraFeeNum;
     return Number(usd.toFixed(2));
   };
 
   const rateNum = parseFloat(usdtRate) || 792;
-  const currentRobux = Math.max(1, parseInt(robuxAmount, 10) || 50);
+  const parsedInput = parseInt(robuxAmount, 10);
+  const currentRobux = !isNaN(parsedInput) && parsedInput > 0 ? parsedInput : 0;
   const priceUsd = calculatePriceUsd(currentRobux);
   const priceBs = (priceUsd * rateNum).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -154,6 +159,7 @@ export default function RobuxCalculator({ usdtRate = 792 }) {
                 className="input-field"
                 value={robuxAmount}
                 onChange={(e) => setRobuxAmount(e.target.value)}
+                onWheel={(e) => e.currentTarget.blur()}
                 style={{
                   height: '48px',
                   fontSize: '1.25rem',

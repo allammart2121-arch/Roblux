@@ -19,7 +19,7 @@ async function handleResponse(response) {
 export const apiService = {
   // Site Public Settings
   async getSettings() {
-    const res = await fetch(`${API_BASE_URL}/settings`);
+    const res = await fetch(`${API_BASE_URL}/settings`, { cache: 'no-store' });
     return handleResponse(res);
   },
 
@@ -52,19 +52,20 @@ export const apiService = {
   // Products Catalog
   async getProducts(params = {}) {
     const query = new URLSearchParams(params).toString();
-    const res = await fetch(`${API_BASE_URL}/products?${query}`);
+    const res = await fetch(`${API_BASE_URL}/products?${query}`, { cache: 'no-store' });
     return handleResponse(res);
   },
 
   async getProductById(id) {
-    const res = await fetch(`${API_BASE_URL}/products/${id}`);
+    const res = await fetch(`${API_BASE_URL}/products/${id}`, { cache: 'no-store' });
     return handleResponse(res);
   },
 
   // Wallet
   async getWalletBalance() {
     const res = await fetch(`${API_BASE_URL}/wallet/balance`, {
-      headers: getHeaders()
+      headers: getHeaders(),
+      cache: 'no-store'
     });
     return handleResponse(res);
   },
@@ -122,7 +123,8 @@ export const apiService = {
 
   async getAdminSettings() {
     const res = await fetch(`${API_BASE_URL}/admin/settings`, {
-      headers: getHeaders()
+      headers: getHeaders(),
+      cache: 'no-store'
     });
     return handleResponse(res);
   },

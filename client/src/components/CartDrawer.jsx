@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { apiService } from '../services/api';
 
 export default function CartDrawer({ onOrderCreated }) {
-  const { cartItems, isCartOpen, setIsCartOpen, removeFromCart, updateQuantity, clearCart, totalAmount } = useCart();
+  const { cartItems, isCartOpen, setIsCartOpen, removeFromCart, updateQuantity, clearCart, syncCartWithSettings, totalAmount } = useCart();
   const { user, setAuthModal, setWalletModalOpen, refreshBalance, showToast } = useAuth();
 
   const [paymentMethod] = useState('wallet'); // Solo saldo - pago móvil es para recargar saldo, no para pagar Robux
@@ -20,15 +20,20 @@ export default function CartDrawer({ onOrderCreated }) {
     if (isCartOpen) {
       apiService.getSettings()
         .then(res => {
-          if (res.success && res.settings && res.settings.usdtRate) {
-            const r = parseFloat(res.settings.usdtRate);
-            setUsdtRate(r);
-            localStorage.setItem('cached_usdt_rate', String(r));
+          if (res.success && res.settings) {
+            if (res.settings.usdtRate) {
+              const r = parseFloat(res.settings.usdtRate);
+              setUsdtRate(r);
+              localStorage.setItem('cached_usdt_rate', String(r));
+            }
+            if (syncCartWithSettings) {
+              syncCartWithSettings(res.settings);
+            }
           }
         })
         .catch(err => console.error('Error fetching settings for cart:', err));
     }
-  }, [isCartOpen]);
+  }, [isCartOpen, syncCartWithSettings]);
 
   if (!isCartOpen) return null;
 
@@ -165,8 +170,8 @@ export default function CartDrawer({ onOrderCreated }) {
                       width: '48px',
                       height: '48px',
                       borderRadius: '14px',
-                      background: 'linear-gradient(135deg, rgba(138, 43, 226, 0.25) 0%, rgba(0, 242, 254, 0.2) 100%)',
-                      border: '1px solid rgba(0, 242, 254, 0.35)',
+                      background: 'linear-gradient(135deg, rgba(80, 118, 141, 0.25) 0%, rgba(56, 189, 248, 0.2) 100%)',
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
                       boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
                       display: 'flex',
                       alignItems: 'center',

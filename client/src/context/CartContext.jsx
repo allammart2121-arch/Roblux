@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useAuth } from './AuthContext';
+import { apiService } from '../services/api';
 
 const CartContext = createContext();
 
@@ -15,6 +16,38 @@ export const CartProvider = ({ children }) => {
   });
   const [isCartOpen, setIsCartOpen] = useState(false);
 
+  const syncCartWithSettings = useCallback((settings) => {
+    if (!settings) return;
+    const unitPrice = typeof settings.robuxUnitPrice === 'number' ? settings.robuxUnitPrice : 0.01;
+    const extraFee = typeof settings.robuxExtraFee === 'number' ? settings.robuxExtraFee : 0.60;
+
+    setCartItems(prev => {
+      let changed = false;
+      const updated = prev.map(item => {
+        if (item.product?.id && item.product.id.startsWith('robux-custom-')) {
+          const robuxAmt = parseInt(item.product.id.replace('robux-custom-', ''), 10) || 50;
+          const exactPrice = Number(((robuxAmt * unitPrice) + extraFee).toFixed(2));
+          if (item.product.price !== exactPrice) {
+            changed = true;
+            return { ...item, product: { ...item.product, price: exactPrice } };
+          }
+        }
+        return item;
+      });
+      return changed ? updated : prev;
+    });
+  }, []);
+
+  useEffect(() => {
+    apiService.getSettings()
+      .then(res => {
+        if (res.success && res.settings) {
+          syncCartWithSettings(res.settings);
+        }
+      })
+      .catch(() => {});
+  }, [syncCartWithSettings]);
+
   useEffect(() => {
     localStorage.setItem('roblox_cart', JSON.stringify(cartItems));
   }, [cartItems]);
@@ -29,7 +62,11 @@ export const CartProvider = ({ children }) => {
           showToast(`No hay más stock disponible para ${product.title}`, 'error');
           return prev;
         }
-        updated[existingIndex].quantity = newQty;
+        updated[existingIndex] = {
+          ...updated[existingIndex],
+          product,
+          quantity: newQty
+        };
         showToast(`Cantidad actualizada en el carrito (${newQty})`);
         return updated;
       } else {
@@ -82,6 +119,7 @@ export const CartProvider = ({ children }) => {
       removeFromCart,
       updateQuantity,
       clearCart,
+      syncCartWithSettings,
       totalItems,
       totalAmount,
       isCartOpen,

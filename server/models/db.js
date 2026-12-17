@@ -13,6 +13,9 @@ class LocalDB {
       transactions: [],
       settings: {
         usdtRate: 792.00,
+        robuxUnitPrice: 0.01,
+        robuxExtraFee: 0.60,
+        giftCardsCatalogActive: true,
         pagoMovilBank: 'MERCANTIL ( 0105)',
         pagoMovilPhone: '04128952564',
         pagoMovilId: '36145039',

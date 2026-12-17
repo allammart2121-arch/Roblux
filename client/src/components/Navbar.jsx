@@ -13,15 +13,25 @@ export default function Navbar({ activeCategory, onSelectCategory, onNavigate, c
   });
 
   useEffect(() => {
-    apiService.getSettings()
-      .then(res => {
-        if (res.success && res.settings && res.settings.usdtRate) {
-          const r = parseFloat(res.settings.usdtRate);
-          setUsdtRate(r);
-          localStorage.setItem('cached_usdt_rate', String(r));
-        }
-      })
-      .catch(err => console.error('Error fetching rate for navbar:', err));
+    const syncRate = () => {
+      apiService.getSettings()
+        .then(res => {
+          if (res.success && res.settings && res.settings.usdtRate) {
+            const r = parseFloat(res.settings.usdtRate);
+            setUsdtRate(prev => (prev !== r ? r : prev));
+            localStorage.setItem('cached_usdt_rate', String(r));
+          }
+        })
+        .catch(err => console.error('Error fetching rate for navbar:', err));
+    };
+
+    syncRate();
+    const interval = setInterval(syncRate, 15000);
+    window.addEventListener('focus', syncRate);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', syncRate);
+    };
   }, []);
 
   const balanceInBs = ((parseFloat(user?.walletBalance || 0)) * usdtRate).toFixed(2);
