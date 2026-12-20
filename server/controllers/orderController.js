@@ -1,5 +1,6 @@
 const { v4: uuidv4 } = require('uuid');
 const db = require('../models/db');
+const { sendAdminOrderNotification } = require('../utils/adminNotifier');
 
 exports.createOrder = async (req, res, next) => {
   try {
@@ -124,6 +125,11 @@ exports.createOrder = async (req, res, next) => {
     };
 
     db.createTransaction(tx);
+
+    // Fire-and-forget admin push alert (never blocks customer checkout)
+    sendAdminOrderNotification(order, settings).catch(err => {
+      console.error('Admin notification error:', err.message);
+    });
 
     return res.status(201).json({
       success: true,

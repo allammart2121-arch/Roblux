@@ -24,7 +24,11 @@ class LocalDB {
         cardActive: false,
         cryptoActive: false,
         supportPhone: '+58 4128952564',
-        bannerNotice: '¡Recargas de Robux activas las 24 horas! Tasa oficial del día.'
+        bannerNotice: '¡Recargas de Robux activas las 24 horas! Tasa oficial del día.',
+        adminNotificationsEnabled: true,
+        ntfyTopic: '',
+        telegramBotToken: '',
+        telegramChatId: ''
       }
     };
     this.init();

@@ -70,6 +70,7 @@ app.use('/api/admin', authMiddleware, adminMiddleware);
 app.get('/api/admin/stats', adminController.getStats);
 app.get('/api/admin/settings', adminController.getSettings);
 app.put('/api/admin/settings', adminController.updateSettings);
+app.post('/api/admin/notifications/test', adminController.testAdminNotification);
 
 app.get('/api/admin/users', adminController.getUsers);
 app.post('/api/admin/users/balance', adminController.adjustUserBalance);

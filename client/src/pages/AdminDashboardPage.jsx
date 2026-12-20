@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   ShieldCheck, LayoutDashboard, Package, ShoppingBag, Wallet, Users, Settings, Gift,
-  PlusCircle, Edit, Trash2, CheckCircle2, XCircle, Clock, Search, RefreshCw, DollarSign, Save, Smartphone, CreditCard, MessageSquare, Bell, AlertTriangle
+  PlusCircle, Edit, Trash2, CheckCircle2, XCircle, Clock, Search, RefreshCw, DollarSign, Save, Smartphone, CreditCard, MessageSquare, Bell, BellRing, Volume2, VolumeX, AlertTriangle, Send
 } from 'lucide-react';
 import { apiService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -33,9 +33,24 @@ export default function AdminDashboardPage() {
     cardActive: false,
     cryptoActive: false,
     supportPhone: '+58 4128952564',
-    bannerNotice: '¡Recargas de Robux activas las 24 horas! Tasa oficial del día.'
+    bannerNotice: '¡Recargas de Robux activas las 24 horas! Tasa oficial del día.',
+    adminNotificationsEnabled: true,
+    ntfyTopic: '',
+    telegramBotToken: '',
+    telegramChatId: ''
   });
   const [savingSettings, setSavingSettings] = useState(false);
+  const [testingNotification, setTestingNotification] = useState(false);
+
+  // Device Browser Notification & Sound Alert preferences
+  const [notifPermission, setNotifPermission] = useState(() => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+    return window.Notification.permission;
+  });
+  const [soundAlertsEnabled, setSoundAlertsEnabled] = useState(() => {
+    const saved = localStorage.getItem('admin_sound_alerts');
+    return saved === null ? true : saved === 'true';
+  });
 
   // Quick rate editor state (for summary tab widget)
   const [quickRate, setQuickRate] = useState(localStorage.getItem('cached_usdt_rate') || '792.00');
@@ -56,16 +71,153 @@ export default function AdminDashboardPage() {
   // Order Gift Card code delivery state
   const [orderCodeInputs, setOrderCodeInputs] = useState({});
   const [deliveringOrderId, setDeliveringOrderId] = useState(null);
-  const prevPendingOrderCountRef = React.useRef(null);
+  const seenPendingOrderIdsRef = React.useRef(null);
+
+  const playAlertSound = () => {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+
+      const osc1 = ctx.createOscillator();
+      const gain1 = ctx.createGain();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(880, now);
+      gain1.gain.setValueAtTime(0.18, now);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc1.connect(gain1);
+      gain1.connect(ctx.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.22);
+
+      const osc2 = ctx.createOscillator();
+      const gain2 = ctx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(1174.66, now + 0.16);
+      gain2.gain.setValueAtTime(0.22, now + 0.16);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      osc2.connect(gain2);
+      gain2.connect(ctx.destination);
+      osc2.start(now + 0.16);
+      osc2.stop(now + 0.5);
+    } catch {
+      // Ignore audio errors if blocked before user gesture
+    }
+  };
+
+  const triggerDeviceNotification = async (title, body) => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (window.Notification.permission !== 'granted') return;
+
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && reg.showNotification) {
+          await reg.showNotification(title, {
+            body,
+            icon: '/logo.png',
+            badge: '/logo.png',
+            tag: 'robuxshop-new-order',
+            renotify: true
+          });
+          return;
+        }
+      }
+      const n = new window.Notification(title, {
+        body,
+        icon: '/logo.png'
+      });
+      n.onclick = () => {
+        window.focus();
+        setActiveTab('orders');
+        n.close();
+      };
+    } catch {
+      // Fallback ignored
+    }
+  };
+
+  const handleEnableBrowserNotifications = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      showToast('Tu navegador no soporta notificaciones del sistema.', 'error');
+      return;
+    }
+    try {
+      const perm = await window.Notification.requestPermission();
+      setNotifPermission(perm);
+      if (perm === 'granted') {
+        playAlertSound();
+        await triggerDeviceNotification(
+          '🔔 Notificaciones Activadas — ROBUX SHOP',
+          'Te avisaremos al instante cada vez que llegue una nueva compra por Pago Móvil.'
+        );
+        showToast('✅ Notificaciones activadas en este dispositivo.');
+      } else if (perm === 'denied') {
+        showToast('Permiso bloqueado. Activa las notificaciones en la configuración de tu navegador.', 'error');
+      }
+    } catch {
+      showToast('No se pudo solicitar el permiso de notificaciones.', 'error');
+    }
+  };
+
+  const handleToggleSoundAlerts = (nextVal) => {
+    setSoundAlertsEnabled(nextVal);
+    localStorage.setItem('admin_sound_alerts', String(nextVal));
+    if (nextVal) {
+      playAlertSound();
+      showToast('🔊 Sonido de alerta activado.');
+    } else {
+      showToast('🔇 Sonido de alerta desactivado.');
+    }
+  };
+
+  const handleTestLocalAlert = async () => {
+    if (soundAlertsEnabled) playAlertSound();
+    if (notifPermission === 'granted') {
+      await triggerDeviceNotification(
+        '🔔 Prueba: Nueva compra en ROBUX SHOP',
+        'Factura ORD-PRUEBA • Gift Card 1.000 Robux • 12.000 Bs • Ref: 123456'
+      );
+      showToast('✅ Notificación de prueba enviada en este dispositivo.');
+    } else {
+      await handleEnableBrowserNotifications();
+    }
+  };
+
+  const handleTestExternalNotification = async () => {
+    setTestingNotification(true);
+    try {
+      const res = await apiService.testAdminNotification({
+        ntfyTopic: siteSettings.ntfyTopic,
+        telegramBotToken: siteSettings.telegramBotToken,
+        telegramChatId: siteSettings.telegramChatId
+      });
+      if (res.success) {
+        showToast(res.message);
+      }
+    } catch (err) {
+      showToast(err.message || 'Error al enviar notificación de prueba.', 'error');
+    } finally {
+      setTestingNotification(false);
+    }
+  };
 
   useEffect(() => {
     fetchAdminData(true);
-    // Auto refresh every 8 seconds to notify immediately when a new Gift Card purchase arrives
+    // Auto refresh every 6 seconds to notify immediately when a new Gift Card purchase arrives
     const interval = setInterval(() => {
       fetchAdminData(false);
-    }, 8000);
+    }, 6000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    const pendingCount = orders.filter(o => o.status === 'Pendiente' || o.status === 'Procesando').length;
+    document.title = pendingCount > 0
+      ? `(${pendingCount}) 🔔 Nueva Compra | Panel Admin ROBUX SHOP`
+      : 'Panel de Administración | ROBUX SHOP';
+  }, [orders]);
 
   const fetchAdminData = async (isInitial = false) => {
     try {
@@ -114,11 +266,28 @@ export default function AdminDashboardPage() {
       const orderRes = await apiService.getAdminOrders();
       if (orderRes.success) {
         setOrders(orderRes.orders);
-        const pendingNow = orderRes.orders.filter(o => o.status === 'Pendiente' || o.status === 'Procesando').length;
-        if (prevPendingOrderCountRef.current !== null && pendingNow > prevPendingOrderCountRef.current) {
-          showToast(`🔔 ¡Nueva compra recibida! Tienes ${pendingNow} pedido(s) esperando PIN.`);
+        const pendingNow = orderRes.orders.filter(o => o.status === 'Pendiente' || o.status === 'Procesando');
+        const currentIds = new Set(pendingNow.map(o => o.id));
+
+        if (seenPendingOrderIdsRef.current !== null) {
+          const newlyArrived = pendingNow.filter(o => !seenPendingOrderIdsRef.current.has(o.id));
+          if (newlyArrived.length > 0) {
+            const latest = newlyArrived[0];
+            const itemsSummary = (latest.items || []).map(i => `${i.title} x${i.quantity}`).join(', ');
+            const bsText = formatBs(latest.totalAmountBs || (latest.totalAmount * (parseFloat(localStorage.getItem('cached_usdt_rate') || '792') || 792)));
+            const refText = latest.paymentReference || latest.paymentDetails?.reference || 'N/A';
+
+            if (localStorage.getItem('admin_sound_alerts') !== 'false') {
+              playAlertSound();
+            }
+            triggerDeviceNotification(
+              `🔔 Nueva compra en ROBUX SHOP (${latest.id})`,
+              `${latest.customerUsername || 'Cliente'} • ${itemsSummary} • ${bsText} • Ref: ${refText}`
+            );
+            showToast(`🔔 ¡Nueva compra (${latest.id}) por ${bsText}! Ref: ${refText}`);
+          }
         }
-        prevPendingOrderCountRef.current = pendingNow;
+        seenPendingOrderIdsRef.current = currentIds;
       }
 
       const txRes = await apiService.getAdminTransactions();
@@ -370,13 +539,36 @@ export default function AdminDashboardPage() {
           </h1>
         </div>
 
-        <button
-          onClick={fetchAdminData}
-          className="btn btn-outline btn-sm"
-          style={{ borderRadius: '20px' }}
-        >
-          <RefreshCw size={16} /> Actualizar Datos
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={notifPermission === 'granted' ? handleTestLocalAlert : handleEnableBrowserNotifications}
+            className={`btn btn-sm ${notifPermission === 'granted' ? 'btn-primary' : 'btn-gold'}`}
+            style={{ borderRadius: '20px' }}
+            title={notifPermission === 'granted' ? 'Probar notificación en este dispositivo' : 'Activar alertas en tiempo real de nuevas compras'}
+          >
+            {notifPermission === 'granted' ? <BellRing size={15} /> : <Bell size={15} />}
+            {notifPermission === 'granted' ? 'Notificaciones Activas' : 'Activar Notificaciones'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleToggleSoundAlerts(!soundAlertsEnabled)}
+            className="btn btn-outline btn-sm"
+            style={{ borderRadius: '20px' }}
+            title={soundAlertsEnabled ? 'Desactivar sonido de alerta' : 'Activar sonido de alerta'}
+          >
+            {soundAlertsEnabled ? <Volume2 size={15} color="var(--success)" /> : <VolumeX size={15} color="var(--text-dim)" />}
+          </button>
+
+          <button
+            onClick={() => fetchAdminData(false)}
+            className="btn btn-outline btn-sm"
+            style={{ borderRadius: '20px' }}
+          >
+            <RefreshCw size={16} /> Actualizar
+          </button>
+        </div>
       </div>
 
       {/* PROMINENT PENDING GIFT CARD ORDERS NOTIFICATION BANNER */}
@@ -783,6 +975,133 @@ export default function AdminDashboardPage() {
 
           <form onSubmit={handleSaveSettings} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
             
+            {/* Section 0: Notificaciones de Recargas y Compras */}
+            <div className="glass-card" style={{ padding: '1.5rem', border: '1px solid rgba(56, 189, 248, 0.35)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+                <h4 style={{ fontSize: '1.15rem', color: 'var(--primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <BellRing size={20} /> Notificaciones de Compras / Recargas
+                </h4>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.82rem', color: '#FFF' }}>
+                  <input
+                    type="checkbox"
+                    checked={siteSettings.adminNotificationsEnabled !== false}
+                    onChange={(e) => setSiteSettings({ ...siteSettings, adminNotificationsEnabled: e.target.checked })}
+                  />
+                  Alertas al Teléfono Activas
+                </label>
+              </div>
+
+              {/* Device / Browser Notifications */}
+              <div style={{
+                background: 'rgba(15, 23, 42, 0.65)',
+                border: '1px solid var(--border-color)',
+                borderRadius: '12px',
+                padding: '1rem',
+                marginBottom: '1rem'
+              }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#FFF', marginBottom: '0.5rem' }}>
+                  1. Notificaciones en este dispositivo (Navegador y Sonido)
+                </div>
+                <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
+                  Recibe un aviso visual del sistema y un sonido de alerta apenas un cliente registre un Pago Móvil mientras tengas abierto el Panel Admin.
+                </p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={handleEnableBrowserNotifications}
+                    className={`btn btn-sm ${notifPermission === 'granted' ? 'btn-outline' : 'btn-primary'}`}
+                  >
+                    <Bell size={14} />
+                    {notifPermission === 'granted' ? 'Permiso Concedido ✓' : 'Activar Notificaciones del Navegador'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleTestLocalAlert}
+                    className="btn btn-sm btn-gold"
+                  >
+                    <BellRing size={14} /> Probar Alerta Aquí
+                  </button>
+
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', color: '#FFF', cursor: 'pointer', marginLeft: '0.25rem' }}>
+                    <input
+                      type="checkbox"
+                      checked={soundAlertsEnabled}
+                      onChange={(e) => handleToggleSoundAlerts(e.target.checked)}
+                    />
+                    Sonido de alerta
+                  </label>
+                </div>
+              </div>
+
+              {/* Phone Push Notifications even when browser is closed */}
+              <div style={{
+                background: 'rgba(15, 23, 42, 0.65)',
+                border: '1px solid var(--border-color)',
+                borderRadius: '12px',
+                padding: '1rem'
+              }}>
+                <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#FFF', marginBottom: '0.35rem' }}>
+                  2. Notificaciones directas al Teléfono (incluso con el panel cerrado — Opcional)
+                </div>
+                <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.85rem', lineHeight: 1.45 }}>
+                  Para recibir notificaciones push en tu celular sin tener la página abierta, usa la app gratuita <strong>ntfy</strong> (Android/iOS) escribiendo un nombre privado abajo y suscribiéndote al mismo nombre en la app, o conecta tu bot de <strong>Telegram</strong>.
+                </p>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.85rem', marginBottom: '0.85rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.76rem', color: 'var(--primary)', fontWeight: 700, marginBottom: '0.25rem' }}>
+                      Tema Privado ntfy.sh (Recomendado):
+                    </label>
+                    <input
+                      type="text"
+                      className="input-field"
+                      placeholder="Ej: robuxshop-pedidos-9821"
+                      value={siteSettings.ntfyTopic || ''}
+                      onChange={(e) => setSiteSettings({ ...siteSettings, ntfyTopic: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>
+                      Telegram Bot Token (Opcional):
+                    </label>
+                    <input
+                      type="text"
+                      className="input-field"
+                      placeholder="123456:ABC-DEF..."
+                      value={siteSettings.telegramBotToken || ''}
+                      onChange={(e) => setSiteSettings({ ...siteSettings, telegramBotToken: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>
+                      Telegram Chat ID (Opcional):
+                    </label>
+                    <input
+                      type="text"
+                      className="input-field"
+                      placeholder="Ej: 123456789"
+                      value={siteSettings.telegramChatId || ''}
+                      onChange={(e) => setSiteSettings({ ...siteSettings, telegramChatId: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleTestExternalNotification}
+                  disabled={testingNotification}
+                  className="btn btn-sm btn-outline"
+                  style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}
+                >
+                  <Send size={14} />
+                  {testingNotification ? 'Enviando Prueba...' : 'Enviar Notificación de Prueba al Teléfono'}
+                </button>
+              </div>
+            </div>
+
             {/* Section 1: Tasa del Día & Precio de Robux */}
             <div className="glass-card" style={{ padding: '1.5rem' }}>
               <h4 style={{ fontSize: '1.1rem', color: 'var(--accent-gold)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>

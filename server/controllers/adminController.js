@@ -1,5 +1,6 @@
 const { v4: uuidv4 } = require('uuid');
 const db = require('../models/db');
+const { sendAdminOrderNotification } = require('../utils/adminNotifier');
 
 exports.getStats = async (req, res, next) => {
   try {
@@ -40,7 +41,60 @@ exports.getStats = async (req, res, next) => {
 exports.getSettings = async (req, res, next) => {
   try {
     const settings = db.getSettings();
+    // Never expose private admin notification secrets on the public /api/settings route
+    const isAdminRoute = req.originalUrl && req.originalUrl.startsWith('/api/admin');
+    if (!isAdminRoute) {
+      const { telegramBotToken, telegramChatId, ntfyTopic, ...publicSettings } = settings;
+      return res.json({ success: true, settings: publicSettings });
+    }
     return res.json({ success: true, settings });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.testAdminNotification = async (req, res, next) => {
+  try {
+    const currentSettings = db.getSettings();
+    const overrideSettings = {
+      ...currentSettings,
+      ...(req.body || {}),
+      adminNotificationsEnabled: true
+    };
+
+    const hasExternalChannel = Boolean(
+      String(overrideSettings.ntfyTopic || '').trim() ||
+      (String(overrideSettings.telegramBotToken || '').trim() && String(overrideSettings.telegramChatId || '').trim())
+    );
+
+    if (!hasExternalChannel) {
+      return res.status(400).json({
+        success: false,
+        error: 'Configura primero un tema de ntfy o tu Bot de Telegram para enviar una prueba al teléfono.'
+      });
+    }
+
+    const sampleOrder = {
+      id: 'ORD-PRUEBA',
+      customerUsername: 'Cliente Prueba',
+      items: [{ title: 'Gift Card 1.000 Robux', quantity: 1 }],
+      totalAmountBs: 12000,
+      paymentReference: '123456'
+    };
+
+    const result = await sendAdminOrderNotification(sampleOrder, overrideSettings);
+    if (!result.sent) {
+      return res.status(400).json({
+        success: false,
+        error: `No se pudo enviar la notificación de prueba (${result.errors.join(', ') || 'verifica los datos'}).`
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: `✅ Notificación de prueba enviada por: ${result.channels.join(', ').toUpperCase()}.`,
+      channels: result.channels
+    });
   } catch (error) {
     next(error);
   }

@@ -147,6 +147,15 @@ export const apiService = {
     return handleResponse(res);
   },
 
+  async testAdminNotification(payload = {}) {
+    const res = await fetch(`${API_BASE_URL}/admin/notifications/test`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify(payload)
+    });
+    return handleResponse(res);
+  },
+
   async getAdminUsers() {
     const res = await fetch(`${API_BASE_URL}/admin/users`, {
       headers: getHeaders()
