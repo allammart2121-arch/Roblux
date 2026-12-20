@@ -2,79 +2,103 @@ const bcrypt = require('bcryptjs');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../models/db');
 
+const DEFAULT_RATE = 792;
+
+const robloxCatalogEntries = [
+  { id: 'rbx-50', robuxAmount: 50, priceBs: 695, badge: '' },
+  { id: 'rbx-100', robuxAmount: 100, priceBs: 1280, badge: '' },
+  { id: 'rbx-300', robuxAmount: 300, priceBs: 3680, badge: '' },
+  { id: 'rbx-500', robuxAmount: 500, priceBs: 5660, badge: '' },
+  { id: 'rbx-555', robuxAmount: 555, priceBs: 6030, badge: '' },
+  { id: 'rbx-800', robuxAmount: 800, priceBs: 10520, badge: '' },
+  { id: 'rbx-1000', robuxAmount: 1000, priceBs: 11250, badge: '¡Más Vendido!', popular: true },
+  { id: 'rbx-2000', robuxAmount: 2000, priceBs: 22390, badge: '' },
+  { id: 'rbx-2500', robuxAmount: 2500, priceBs: 27950, badge: '' },
+  { id: 'rbx-3000', robuxAmount: 3000, priceBs: 33490, badge: '' },
+  { id: 'rbx-4500', robuxAmount: 4500, priceBs: 55990, badge: '' },
+  { id: 'rbx-5250', robuxAmount: 5250, priceBs: 55490, badge: '' },
+  { id: 'rbx-10000', robuxAmount: 10000, priceBs: 109350, badge: '' },
+  { id: 'rbx-11000', robuxAmount: 11000, priceBs: 110490, badge: '' }
+];
+
+const playstationCatalogEntries = [
+  { id: 'ps-1', usdValue: 1, priceBs: 1384, badge: '' },
+  { id: 'ps-2', usdValue: 2, priceBs: 2581, badge: '' },
+  { id: 'ps-3', usdValue: 3, priceBs: 3788, badge: '' },
+  { id: 'ps-4', usdValue: 4, priceBs: 5015, badge: '' },
+  { id: 'ps-5', usdValue: 5, priceBs: 6135, badge: '' },
+  { id: 'ps-10', usdValue: 10, priceBs: 11585, badge: '', popular: true },
+  { id: 'ps-25', usdValue: 25, priceBs: 27785, badge: '' },
+  { id: 'ps-30', usdValue: 30, priceBs: 34640, badge: '' },
+  { id: 'ps-45', usdValue: 45, priceBs: 56140, badge: '' },
+  { id: 'ps-50', usdValue: 50, priceBs: 54000, badge: '', popular: true },
+  { id: 'ps-75', usdValue: 75, priceBs: 80850, badge: '' },
+  { id: 'ps-100', usdValue: 100, priceBs: 107700, badge: '' },
+  { id: 'ps-150', usdValue: 150, priceBs: 161300, badge: '' },
+  { id: 'ps-200', usdValue: 200, priceBs: 214900, badge: '' },
+  { id: 'ps-250', usdValue: 250, priceBs: 268500, badge: '' }
+];
+
 const defaultProducts = [
-  {
-    id: 'gc-400',
-    title: 'Gift Card Roblox 400 Robux',
-    category: 'Gift Card',
-    subcategory: 'Gift Card Roblox',
-    robuxAmount: 400,
-    price: 5.00,
-    stock: 50,
-    badge: 'Popular',
+  ...robloxCatalogEntries.map(item => ({
+    id: item.id,
+    title: `${item.robuxAmount.toLocaleString('es-VE')} Robux`,
+    category: 'Roblox',
+    subcategory: 'Catálogo Robux',
+    robuxAmount: item.robuxAmount,
+    usdValue: 0,
+    priceBs: item.priceBs,
+    price: Number((item.priceBs / DEFAULT_RATE).toFixed(2)),
+    stock: 99,
+    badge: item.badge,
     rating: 5.0,
     imageUrl: '',
-    description: 'Tarjeta de regalo oficial de Roblox canjeable por 400 Robux directamente en tu cuenta.',
-    deliveryTime: 'Código Digital (1-5 min)',
-    popular: true
-  },
-  {
-    id: 'gc-800',
-    title: 'Gift Card Roblox 800 Robux',
-    category: 'Gift Card',
-    subcategory: 'Gift Card Roblox',
-    robuxAmount: 800,
-    price: 10.00,
-    stock: 50,
-    badge: 'Más Vendida',
+    description: 'Entrega rápida y segura directo a tu cuenta de Roblox.',
+    deliveryTime: 'Directo a tu cuenta',
+    popular: Boolean(item.popular)
+  })),
+  ...playstationCatalogEntries.map(item => ({
+    id: item.id,
+    title: `PlayStation $${item.usdValue} USD`,
+    category: 'PlayStation',
+    subcategory: 'Catálogo PlayStation',
+    robuxAmount: 0,
+    usdValue: item.usdValue,
+    priceBs: item.priceBs,
+    price: Number((item.priceBs / DEFAULT_RATE).toFixed(2)),
+    stock: 99,
+    badge: item.badge,
     rating: 5.0,
     imageUrl: '',
-    description: 'Tarjeta de regalo oficial de Roblox canjeable por 800 Robux directamente en tu cuenta.',
-    deliveryTime: 'Código Digital (1-5 min)',
-    popular: true
-  },
-  {
-    id: 'gc-2000',
-    title: 'Gift Card Roblox 2,000 Robux',
-    category: 'Gift Card',
-    subcategory: 'Gift Card Roblox',
-    robuxAmount: 2000,
-    price: 25.00,
-    stock: 30,
-    badge: 'Mejor Valor',
-    rating: 5.0,
-    imageUrl: '',
-    description: 'Tarjeta de regalo oficial de Roblox canjeable por 2,000 Robux directamente en tu cuenta.',
-    deliveryTime: 'Código Digital (1-5 min)',
-    popular: true
-  },
-  {
-    id: 'gc-4500',
-    title: 'Gift Card Roblox 4,500 Robux',
-    category: 'Gift Card',
-    subcategory: 'Gift Card Roblox',
-    robuxAmount: 4500,
-    price: 50.00,
-    stock: 20,
-    badge: 'VIP',
-    rating: 5.0,
-    imageUrl: '',
-    description: 'Tarjeta de regalo oficial de Roblox canjeable por 4,500 Robux directamente en tu cuenta.',
-    deliveryTime: 'Código Digital (1-5 min)',
-    popular: false
-  }
+    description: 'Entrega rápida y segura directo a tu cuenta PlayStation.',
+    deliveryTime: 'Directo a tu cuenta',
+    popular: Boolean(item.popular)
+  }))
 ];
 
 async function seedDatabase() {
   const currentProducts = db.getProducts();
   const settings = db.getSettings();
 
-  // Only seed starter Gift Cards once if empty or migrating from legacy predefined robux-* items
-  const isLegacyOnly = currentProducts && currentProducts.length > 0 && currentProducts.every(p => p.id && p.id.startsWith('robux-'));
-  if ((!currentProducts || currentProducts.length === 0 || isLegacyOnly) && !settings.giftCardsInitialized) {
-    console.log('Seeding initial Roblox Gift Cards catalog into database...');
-    db.saveProducts(defaultProducts);
-    db.updateSettings({ giftCardsInitialized: true });
+  // Seed or migrate starter catalog once to the split Roblox + PlayStation catalog
+  const isLegacyStarter =
+    !currentProducts ||
+    currentProducts.length === 0 ||
+    currentProducts.every(p => p.id && (p.id.startsWith('robux-') || p.id.startsWith('gc-')));
+
+  if (!settings.catalogV2Initialized) {
+    if (isLegacyStarter) {
+      console.log('Seeding Roblox & PlayStation catalogs into database...');
+      db.saveProducts(defaultProducts);
+    } else {
+      // Preserve any custom admin products while adding missing catalog entries
+      const existingIds = new Set(currentProducts.map(p => p.id));
+      const missingDefaults = defaultProducts.filter(p => !existingIds.has(p.id));
+      if (missingDefaults.length > 0) {
+        db.saveProducts([...currentProducts, ...missingDefaults]);
+      }
+    }
+    db.updateSettings({ giftCardsInitialized: true, catalogV2Initialized: true });
   }
 
   // Seed default admin account if not existing

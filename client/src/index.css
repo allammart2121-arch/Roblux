@@ -283,12 +283,226 @@ body {
 }
 
 /* ==========================================================================
+   SPLIT CATALOG SWITCHER (ROBLOX / PLAYSTATION) & COMPACT 2-COLUMN CARDS
+   ========================================================================== */
+
+.catalog-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+  padding: 0.45rem;
+  border-radius: 18px;
+  background: rgba(12, 22, 34, 0.85);
+  border: 1px solid rgba(148, 184, 207, 0.18);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+.catalog-tab-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-weight: 800;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: all 0.22s ease;
+  text-align: left;
+}
+
+.catalog-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #FFF;
+}
+
+.catalog-tab-label {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.catalog-tab-label small {
+  font-size: 0.7rem;
+  font-weight: 600;
+  opacity: 0.82;
+}
+
+.catalog-ps-badge-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(37, 99, 235, 0.25);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: #93C5FD;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.catalog-tab-roblox-active {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.24) 0%, rgba(251, 191, 36, 0.16) 100%);
+  border-color: rgba(56, 189, 248, 0.6);
+  color: #FFF;
+  box-shadow: 0 4px 18px rgba(56, 189, 248, 0.28);
+}
+
+.catalog-tab-ps-active {
+  background: linear-gradient(135deg, #00439C 0%, #0070D1 100%);
+  border-color: rgba(147, 197, 253, 0.75);
+  color: #FFF;
+  box-shadow: 0 4px 20px rgba(0, 112, 209, 0.45);
+}
+
+.catalog-tab-ps-active .catalog-ps-badge-icon {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #FFF;
+}
+
+.catalog-two-col-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.catalog-compact-card:hover {
+  transform: translateY(-2px);
+}
+
+.catalog-card-ps:hover {
+  border-color: rgba(96, 165, 250, 0.7) !important;
+  box-shadow: 0 6px 24px rgba(0, 112, 209, 0.35) !important;
+}
+
+.catalog-card-visual {
+  height: 76px;
+  padding: 0.5rem 0.75rem;
+}
+
+.catalog-card-artwork {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.catalog-card-amount {
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.catalog-card-subtag {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.catalog-card-body {
+  padding: 0.6rem 0.75rem 0.7rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex-grow: 1;
+}
+
+.catalog-card-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #E2EEF6;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.catalog-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-top: auto;
+}
+
+.catalog-price-pill {
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(251, 191, 36, 0.32);
+  border-radius: 10px;
+  padding: 0.28rem 0.58rem;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.catalog-price-value {
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: var(--accent-gold);
+  white-space: nowrap;
+}
+
+.catalog-add-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  border: none;
+  border-radius: 999px;
+  padding: 0.38rem 0.75rem;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.catalog-add-btn.is-rbx {
+  background: var(--primary-gradient);
+  color: #04101A;
+  box-shadow: 0 3px 12px rgba(56, 189, 248, 0.32);
+}
+
+.catalog-add-btn.is-rbx:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 16px rgba(56, 189, 248, 0.48);
+}
+
+.catalog-add-btn.is-ps {
+  background: linear-gradient(135deg, #2563EB 0%, #0070D1 100%);
+  color: #FFF;
+  box-shadow: 0 3px 12px rgba(0, 112, 209, 0.38);
+}
+
+.catalog-add-btn.is-ps:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 16px rgba(37, 99, 235, 0.55);
+}
+
+.catalog-add-btn.is-disabled {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
    COMPACT MOBILE GRID & COMPLETE IMAGE DISPLAY STYLES
    ========================================================================== */
 
 @media (max-width: 768px) {
   .container {
-    padding: 0 0.5rem;
+    padding: 0 0.55rem;
   }
 
   /* Hero Section Ultra Compact */
@@ -303,7 +517,82 @@ body {
 
   p {
     font-size: 0.78rem !important;
-    margin-bottom: 0.65rem !important;
+    margin-bottom: 0.5rem !important;
+  }
+
+  .catalog-switcher {
+    gap: 0.45rem;
+    padding: 0.35rem;
+    border-radius: 14px;
+  }
+
+  .catalog-tab-btn {
+    padding: 0.55rem 0.5rem;
+    gap: 0.4rem;
+    font-size: 0.8rem;
+    border-radius: 11px;
+  }
+
+  .catalog-tab-label small {
+    font-size: 0.64rem;
+  }
+
+  .catalog-two-col-grid {
+    gap: 0.5rem;
+  }
+
+  .catalog-card-visual {
+    height: 62px;
+    padding: 0.35rem 0.45rem;
+  }
+
+  .catalog-card-artwork {
+    gap: 0.38rem;
+  }
+
+  .catalog-card-artwork svg {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .catalog-card-amount {
+    font-size: 0.98rem;
+  }
+
+  .catalog-card-subtag {
+    font-size: 0.56rem;
+  }
+
+  .catalog-card-body {
+    padding: 0.45rem 0.48rem 0.52rem 0.48rem;
+    gap: 0.38rem;
+  }
+
+  .catalog-card-title {
+    font-size: 0.74rem;
+  }
+
+  .catalog-card-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+
+  .catalog-price-pill {
+    justify-content: center;
+    padding: 0.22rem 0.4rem;
+    border-radius: 8px;
+  }
+
+  .catalog-price-value {
+    font-size: 0.86rem;
+  }
+
+  .catalog-add-btn {
+    width: 100%;
+    padding: 0.34rem 0.5rem;
+    font-size: 0.72rem;
   }
 
   /* Compact Product Grid: 2 columns */

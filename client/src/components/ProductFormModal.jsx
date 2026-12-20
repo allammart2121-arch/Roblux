@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Gift, Image as ImageIcon, Save, Upload, Sparkles } from 'lucide-react';
+import { X, Gift, Image as ImageIcon, Save, Upload, Sparkles, Gamepad2 } from 'lucide-react';
 import { apiService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -8,63 +8,90 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
 
   const [title, setTitle] = useState('');
   const [titleEditedManually, setTitleEditedManually] = useState(false);
-  const [category, setCategory] = useState('Gift Card');
-  const [subcategory, setSubcategory] = useState('Gift Card Roblox');
-  const [robuxAmount, setRobuxAmount] = useState('800');
-  const [price, setPrice] = useState('10.00');
-  const [stock, setStock] = useState('50');
-  const [badge, setBadge] = useState('Popular');
+  const [category, setCategory] = useState('Roblox');
+  const [robuxAmount, setRobuxAmount] = useState('1000');
+  const [usdValue, setUsdValue] = useState('10');
+  const [priceBs, setPriceBs] = useState('11250');
+  const [stock, setStock] = useState('99');
+  const [badge, setBadge] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [description, setDescription] = useState('');
-  const [deliveryTime, setDeliveryTime] = useState('Código Digital (1-5 min)');
+  const [deliveryTime, setDeliveryTime] = useState('Directo a tu cuenta');
   const [imageSourceMode, setImageSourceMode] = useState('auto'); // 'auto' | 'upload' | 'url'
   const [loading, setLoading] = useState(false);
 
+  const rateNum = parseFloat(usdtRate) || 792;
+
   useEffect(() => {
     if (product) {
+      const cat = product.category === 'PlayStation' ? 'PlayStation' : 'Roblox';
       setTitle(product.title || '');
       setTitleEditedManually(true);
-      setCategory(product.category || 'Gift Card');
-      setSubcategory(product.subcategory || 'Gift Card Roblox');
-      setRobuxAmount(product.robuxAmount !== undefined ? String(product.robuxAmount) : '800');
-      setPrice(product.price !== undefined ? String(product.price) : '10.00');
-      setStock(product.stock !== undefined ? String(product.stock) : '50');
-      setBadge(product.badge || 'Popular');
+      setCategory(cat);
+      setRobuxAmount(product.robuxAmount !== undefined ? String(product.robuxAmount) : '0');
+      setUsdValue(product.usdValue !== undefined ? String(product.usdValue) : '0');
+      const existingBs = product.priceBs && parseFloat(product.priceBs) > 0
+        ? parseFloat(product.priceBs)
+        : Number(((parseFloat(product.price) || 0) * rateNum).toFixed(2));
+      setPriceBs(String(existingBs));
+      setStock(product.stock !== undefined ? String(product.stock) : '99');
+      setBadge(product.badge || '');
       const existingImg = product.imageUrl && !product.imageUrl.includes('unsplash') ? product.imageUrl : '';
       setImageUrl(existingImg);
       setImageSourceMode(existingImg ? (existingImg.startsWith('data:') ? 'upload' : 'url') : 'auto');
       setDescription(product.description || '');
-      setDeliveryTime(product.deliveryTime || 'Código Digital (1-5 min)');
+      setDeliveryTime(product.deliveryTime || 'Directo a tu cuenta');
     } else {
-      setTitle('Gift Card Roblox 800 Robux');
+      setTitle('1.000 Robux');
       setTitleEditedManually(false);
-      setCategory('Gift Card');
-      setSubcategory('Gift Card Roblox');
-      setRobuxAmount('800');
-      setPrice('10.00');
-      setStock('50');
-      setBadge('Popular');
+      setCategory('Roblox');
+      setRobuxAmount('1000');
+      setUsdValue('10');
+      setPriceBs('11250');
+      setStock('99');
+      setBadge('');
       setImageUrl('');
       setImageSourceMode('auto');
-      setDescription('Tarjeta de regalo oficial de Roblox canjeable por 800 Robux directamente en tu cuenta.');
-      setDeliveryTime('Código Digital (1-5 min)');
+      setDescription('Entrega rápida y segura directo a tu cuenta de Roblox.');
+      setDeliveryTime('Directo a tu cuenta');
     }
-  }, [product, isOpen]);
+  }, [product, isOpen, rateNum]);
 
   if (!isOpen) return null;
+
+  const isPlayStation = category === 'PlayStation';
+
+  const handleCategoryChange = (nextCat) => {
+    setCategory(nextCat);
+    if (!titleEditedManually) {
+      if (nextCat === 'PlayStation') {
+        const val = parseFloat(usdValue) || 10;
+        setTitle(`PlayStation $${val} USD`);
+        setDescription('Entrega rápida y segura directo a tu cuenta PlayStation.');
+      } else {
+        const num = parseInt(robuxAmount, 10) || 1000;
+        setTitle(`${num.toLocaleString('es-VE')} Robux`);
+        setDescription('Entrega rápida y segura directo a tu cuenta de Roblox.');
+      }
+    }
+  };
 
   const handleRobuxAmountChange = (val) => {
     setRobuxAmount(val);
     const num = parseInt(val, 10);
     if (!titleEditedManually && !isNaN(num) && num > 0) {
-      setTitle(`Gift Card Roblox ${num.toLocaleString()} Robux`);
-      if (!product) {
-        setDescription(`Tarjeta de regalo oficial de Roblox canjeable por ${num.toLocaleString()} Robux directamente en tu cuenta.`);
-      }
+      setTitle(`${num.toLocaleString('es-VE')} Robux`);
     }
   };
 
-  // Handle Local File Upload from PC with Automatic Compression
+  const handleUsdValueChange = (val) => {
+    setUsdValue(val);
+    const num = parseFloat(val);
+    if (!titleEditedManually && !isNaN(num) && num > 0) {
+      setTitle(`PlayStation $${num} USD`);
+    }
+  };
+
   const handleFileUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -116,15 +143,21 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
 
     try {
       const finalImage = imageSourceMode === 'auto' ? '' : (imageUrl ? imageUrl.trim() : '');
-      const parsedRobux = parseInt(robuxAmount, 10) || 0;
+      const parsedRobux = isPlayStation ? 0 : (parseInt(robuxAmount, 10) || 0);
+      const parsedUsdVal = isPlayStation ? (parseFloat(usdValue) || 0) : 0;
+      const parsedBs = parseFloat(priceBs) || 0;
+      const computedUsd = Number((parsedBs / rateNum).toFixed(2));
+
       const payload = {
-        title: title.trim() || `Gift Card Roblox ${parsedRobux.toLocaleString()} Robux`,
+        title: title.trim() || (isPlayStation ? `PlayStation $${parsedUsdVal} USD` : `${parsedRobux.toLocaleString('es-VE')} Robux`),
         category,
-        subcategory: category === 'Gift Card' ? 'Gift Card Roblox' : subcategory,
+        subcategory: isPlayStation ? 'Catálogo PlayStation' : 'Catálogo Robux',
         robuxAmount: parsedRobux,
-        price: parseFloat(price),
+        usdValue: parsedUsdVal,
+        priceBs: parsedBs,
+        price: computedUsd,
         stock: parseInt(stock, 10) || 0,
-        badge,
+        badge: badge.trim(),
         imageUrl: finalImage,
         description,
         deliveryTime
@@ -133,31 +166,27 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
       if (product) {
         const res = await apiService.updateProduct(product.id, payload);
         if (res.success) {
-          showToast(res.message || 'Gift Card actualizada con éxito.');
+          showToast(res.message || 'Paquete actualizado con éxito.');
           onSaved();
           onClose();
         }
       } else {
         const res = await apiService.createProduct(payload);
         if (res.success) {
-          showToast(res.message || '¡Gift Card añadida al catálogo!');
+          showToast(res.message || '¡Paquete añadido al catálogo!');
           onSaved();
           onClose();
         }
       }
     } catch (err) {
-      showToast(err.message || 'Error al guardar la Gift Card.', 'error');
+      showToast(err.message || 'Error al guardar el paquete.', 'error');
     } finally {
       setLoading(false);
     }
   };
 
-  const rateNum = parseFloat(usdtRate) || 792;
-  const priceNum = parseFloat(price) || 0;
-  const previewBs = (priceNum * rateNum).toLocaleString('es-VE', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+  const parsedBsPreview = parseFloat(priceBs) || 0;
+  const previewUsd = (parsedBsPreview / rateNum).toFixed(2);
 
   return (
     <div className="modal-overlay">
@@ -183,70 +212,108 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
             width: '44px',
             height: '44px',
             borderRadius: '12px',
-            background: 'var(--primary-gradient)',
+            background: isPlayStation ? 'linear-gradient(135deg, #00439C 0%, #0070D1 100%)' : 'var(--primary-gradient)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#04101A'
+            color: isPlayStation ? '#FFF' : '#04101A'
           }}>
-            <Gift size={22} />
+            {isPlayStation ? <Gamepad2 size={22} /> : <Gift size={22} />}
           </div>
           <div>
             <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#FFF', margin: 0 }}>
-              {product ? 'Editar Gift Card de Roblox' : 'Nueva Gift Card de Roblox'}
+              {product ? 'Editar Paquete del Catálogo' : 'Nuevo Paquete de Catálogo'}
             </h2>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
-              Define la cantidad de Robux y el precio en USD (se convierte automáticamente a Bs.).
+              Selecciona si es de Roblox o PlayStation y define el precio exacto en Bolívares.
             </p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           
-          {/* Main Gift Card Fields: Robux Amount & Price USD */}
+          {/* Platform Switch */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+            <button
+              type="button"
+              onClick={() => handleCategoryChange('Roblox')}
+              className={`btn btn-sm ${!isPlayStation ? 'btn-primary' : 'btn-outline'}`}
+            >
+              Catálogo Roblox
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCategoryChange('PlayStation')}
+              className={`btn btn-sm ${isPlayStation ? 'btn-primary' : 'btn-outline'}`}
+              style={isPlayStation ? { background: 'linear-gradient(135deg, #00439C 0%, #0070D1 100%)', color: '#FFF' } : undefined}
+            >
+              Catálogo PlayStation
+            </button>
+          </div>
+
+          {/* Main Fields: Amount & Exact Price Bs */}
           <div style={{
             display: 'grid',
             gridTemplateColumns: '1fr 1fr',
             gap: '0.85rem',
-            background: 'rgba(56, 189, 248, 0.06)',
-            border: '1px solid rgba(56, 189, 248, 0.25)',
+            background: isPlayStation ? 'rgba(37, 99, 235, 0.1)' : 'rgba(56, 189, 248, 0.06)',
+            border: isPlayStation ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid rgba(56, 189, 248, 0.25)',
             borderRadius: '14px',
             padding: '1rem'
           }}>
+            {isPlayStation ? (
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', color: '#93C5FD', fontWeight: 700, marginBottom: '0.3rem' }}>
+                  Monto PlayStation ($ USD):
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  className="input-field"
+                  placeholder="Ej: 10"
+                  value={usdValue}
+                  onChange={(e) => handleUsdValueChange(e.target.value)}
+                  style={{ fontWeight: 800, fontSize: '1.05rem' }}
+                  required
+                />
+              </div>
+            ) : (
+              <div>
+                <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--primary)', fontWeight: 700, marginBottom: '0.3rem' }}>
+                  Cantidad de Robux (R$):
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  className="input-field"
+                  placeholder="Ej: 1000"
+                  value={robuxAmount}
+                  onChange={(e) => handleRobuxAmountChange(e.target.value)}
+                  style={{ fontWeight: 800, fontSize: '1.05rem' }}
+                  required
+                />
+              </div>
+            )}
+
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--primary)', fontWeight: 700, marginBottom: '0.3rem' }}>
-                Cantidad de Robux (R$):
+              <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '0.3rem' }}>
+                Precio Exacto (Bs.):
               </label>
               <input
                 type="number"
                 min="1"
-                step="1"
-                className="input-field"
-                placeholder="Ej: 800"
-                value={robuxAmount}
-                onChange={(e) => handleRobuxAmountChange(e.target.value)}
-                style={{ fontWeight: 800, fontSize: '1.05rem' }}
-                required
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--accent-gold)', fontWeight: 700, marginBottom: '0.3rem' }}>
-                Precio ($ USD):
-              </label>
-              <input
-                type="number"
-                min="0.01"
                 step="0.01"
                 className="input-field"
-                placeholder="10.00"
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
+                placeholder="Ej: 11250"
+                value={priceBs}
+                onChange={(e) => setPriceBs(e.target.value)}
                 style={{ fontWeight: 800, fontSize: '1.05rem' }}
                 required
               />
-              <div style={{ fontSize: '0.72rem', color: 'var(--accent-gold)', marginTop: '0.25rem', fontWeight: 700 }}>
-                Equivale en tienda a: Bs. {previewBs}
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                Ref. saldo: ~${previewUsd} USD (tasa {rateNum})
               </div>
             </div>
           </div>
@@ -258,7 +325,7 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
             <input
               type="text"
               className="input-field"
-              placeholder="Ej: Gift Card Roblox 800 Robux"
+              placeholder={isPlayStation ? 'Ej: PlayStation $10 USD' : 'Ej: 1.000 Robux'}
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
@@ -276,7 +343,7 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
             padding: '1rem'
           }}>
             <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#FFF', marginBottom: '0.6rem' }}>
-              Imagen de la Gift Card:
+              Imagen del Paquete:
             </label>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.4rem', marginBottom: '0.85rem' }}>
@@ -286,7 +353,7 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
                 className={`btn btn-sm ${imageSourceMode === 'auto' ? 'btn-primary' : 'btn-outline'}`}
                 style={{ fontSize: '0.74rem', gap: '0.3rem' }}
               >
-                <Sparkles size={14} /> Diseño Tarjeta
+                <Sparkles size={14} /> Diseño Auto
               </button>
 
               <button
@@ -309,8 +376,10 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
             </div>
 
             {imageSourceMode === 'auto' && (
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '0.5rem 0.25rem' }}>
-                Usará el diseño oficial de <strong style={{ color: 'var(--primary)' }}>Tarjeta Gift Card ROBUX SHOP</strong> mostrando automáticamente <strong>{(parseInt(robuxAmount, 10) || 0).toLocaleString()} R$</strong>.
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '0.35rem 0.2rem' }}>
+                Usará el diseño oficial compacto de <strong style={{ color: isPlayStation ? '#60A5FA' : 'var(--primary)' }}>
+                  {isPlayStation ? 'PlayStation' : 'Roblox'}
+                </strong>.
               </div>
             )}
 
@@ -323,14 +392,14 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
                     flexDirection: 'column',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    padding: '1.25rem 1rem',
+                    padding: '1.1rem 1rem',
                     border: '2px dashed var(--primary)',
                     borderRadius: 'var(--radius-md)',
                     background: 'rgba(56, 189, 248, 0.05)',
                     cursor: 'pointer'
                   }}
                 >
-                  <Upload size={26} color="var(--primary)" style={{ marginBottom: '0.4rem' }} />
+                  <Upload size={24} color="var(--primary)" style={{ marginBottom: '0.35rem' }} />
                   <span style={{ fontSize: '0.84rem', fontWeight: 700, color: '#FFF' }}>
                     Seleccionar imagen desde tu dispositivo
                   </span>
@@ -364,22 +433,7 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
             )}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.75rem' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>
-                Categoría:
-              </label>
-              <select
-                className="input-field"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                style={{ background: '#0F1424' }}
-              >
-                <option value="Gift Card">Gift Card</option>
-                <option value="Robux">Robux</option>
-              </select>
-            </div>
-
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
             <div>
               <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>
                 Stock Disponible:
@@ -388,7 +442,7 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
                 type="number"
                 min="0"
                 className="input-field"
-                placeholder="50"
+                placeholder="99"
                 value={stock}
                 onChange={(e) => setStock(e.target.value)}
                 required
@@ -402,7 +456,7 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
               <input
                 type="text"
                 className="input-field"
-                placeholder="Código Digital (1-5 min)"
+                placeholder="Directo a tu cuenta"
                 value={deliveryTime}
                 onChange={(e) => setDeliveryTime(e.target.value)}
               />
@@ -411,25 +465,25 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
 
           <div>
             <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
-              Etiqueta / Badge:
+              Etiqueta / Badge (opcional):
             </label>
             <div style={{ display: 'flex', gap: '0.35rem', marginBottom: '0.45rem', flexWrap: 'wrap' }}>
-              {['Popular', 'Más Vendida', 'Mejor Valor', 'Digital', 'VIP', 'Nuevo'].map(rarity => (
+              {['', '¡Más Vendido!', 'Popular', 'Mejor Valor', 'Nuevo'].map(rarity => (
                 <button
-                  key={rarity}
+                  key={rarity || 'none'}
                   type="button"
                   onClick={() => setBadge(rarity)}
                   className={`btn btn-sm ${badge === rarity ? 'btn-primary' : 'btn-outline'}`}
                   style={{ fontSize: '0.72rem', padding: '0.2rem 0.55rem', borderRadius: '12px' }}
                 >
-                  {rarity}
+                  {rarity || 'Sin etiqueta'}
                 </button>
               ))}
             </div>
             <input
               type="text"
               className="input-field"
-              placeholder="Ej: Popular, Digital..."
+              placeholder="Ej: ¡Más Vendido! (dejar vacío si no aplica)"
               value={badge}
               onChange={(e) => setBadge(e.target.value)}
             />
@@ -442,7 +496,7 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
             <textarea
               className="input-field"
               rows={2}
-              placeholder="Descripción de la Gift Card..."
+              placeholder="Descripción del paquete..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
@@ -455,7 +509,7 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
             style={{ width: '100%', marginTop: '0.5rem' }}
           >
             <Save size={18} />
-            {loading ? 'Guardando...' : product ? 'Guardar Cambios' : 'Añadir Gift Card al Catálogo'}
+            {loading ? 'Guardando...' : product ? 'Guardar Cambios' : 'Añadir al Catálogo'}
           </button>
         </form>
       </div>

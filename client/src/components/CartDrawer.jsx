@@ -38,9 +38,35 @@ export default function CartDrawer({ onOrderCreated }) {
   if (!isCartOpen) return null;
 
   const userBalanceUsd = parseFloat(user?.walletBalance || 0);
-  const userBalanceBs = (userBalanceUsd * usdtRate).toFixed(2);
-  const totalInBs = (totalAmount * usdtRate).toFixed(2);
-  const isInsufficientWallet = paymentMethod === 'wallet' && userBalanceUsd < totalAmount;
+  const userBalanceBsNum = userBalanceUsd * usdtRate;
+  const userBalanceBs = userBalanceBsNum.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const getItemUnitBs = (product) => {
+    const fixedBs = parseFloat(product?.priceBs);
+    if (!isNaN(fixedBs) && fixedBs > 0) return fixedBs;
+    return (parseFloat(product?.price) || 0) * usdtRate;
+  };
+
+  const totalInBsNum = cartItems.reduce((sum, item) => sum + getItemUnitBs(item.product) * item.quantity, 0);
+  const totalInBs = totalInBsNum.toLocaleString('es-VE', {
+    minimumFractionDigits: Number.isInteger(totalInBsNum) ? 0 : 2,
+    maximumFractionDigits: 2
+  });
+  const totalRequiredUsd = Number((totalInBsNum / (usdtRate || 792)).toFixed(2));
+  const isInsufficientWallet = paymentMethod === 'wallet' && userBalanceUsd < totalRequiredUsd;
+
+  const hasPlayStation = cartItems.some(i => i.product?.category?.toLowerCase() === 'playstation');
+  const hasRoblox = cartItems.some(i => i.product?.category?.toLowerCase() !== 'playstation');
+  const targetAccountLabel = hasPlayStation && hasRoblox
+    ? 'Usuario de Roblox / Cuenta PlayStation (PSN):'
+    : hasPlayStation
+      ? 'Cuenta o Correo PlayStation (PSN):'
+      : 'Usuario de Roblox para la Recarga:';
+  const targetAccountPlaceholder = hasPlayStation && hasRoblox
+    ? 'Ej: MiUserRoblox / correo@psn.com'
+    : hasPlayStation
+      ? 'Ej: Tu ID PSN o correo de PlayStation'
+      : 'Ej: RobloxPlayer2026';
 
   const handleCheckout = async () => {
     if (!user) {
@@ -50,7 +76,12 @@ export default function CartDrawer({ onOrderCreated }) {
     }
 
     if (!robloxUsername.trim()) {
-      showToast('Por favor ingresa tu Nombre de Usuario de Roblox.', 'error');
+      showToast(
+        hasPlayStation && !hasRoblox
+          ? 'Por favor ingresa tu cuenta o correo de PlayStation.'
+          : 'Por favor ingresa tu Nombre de Usuario de destino.',
+        'error'
+      );
       return;
     }
 
@@ -148,14 +179,18 @@ export default function CartDrawer({ onOrderCreated }) {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               {cartItems.map(item => {
-                const itemTotalUsd = item.product.price * item.quantity;
-                const itemTotalBs = (itemTotalUsd * usdtRate).toFixed(2);
+                const isPsItem = item.product?.category?.toLowerCase() === 'playstation';
+                const itemTotalBsNum = getItemUnitBs(item.product) * item.quantity;
+                const itemTotalBs = itemTotalBsNum.toLocaleString('es-VE', {
+                  minimumFractionDigits: Number.isInteger(itemTotalBsNum) ? 0 : 2,
+                  maximumFractionDigits: 2
+                });
                 return (
                   <div 
                     key={item.product.id}
                     style={{
                       background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%)',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      border: isPsItem ? '1px solid rgba(59, 130, 246, 0.25)' : '1px solid rgba(255, 255, 255, 0.08)',
                       borderRadius: '16px',
                       padding: '0.9rem',
                       display: 'flex',
@@ -165,13 +200,17 @@ export default function CartDrawer({ onOrderCreated }) {
                       position: 'relative'
                     }}
                   >
-                    {/* Left: Product Badge / Icon (replaces broken image) */}
+                    {/* Left: Product Badge / Icon */}
                     <div style={{
                       width: '48px',
                       height: '48px',
                       borderRadius: '14px',
-                      background: 'linear-gradient(135deg, rgba(80, 118, 141, 0.25) 0%, rgba(56, 189, 248, 0.2) 100%)',
-                      border: '1px solid rgba(56, 189, 248, 0.35)',
+                      background: isPsItem
+                        ? 'linear-gradient(135deg, #003087 0%, #0070D1 100%)'
+                        : 'linear-gradient(135deg, rgba(80, 118, 141, 0.25) 0%, rgba(56, 189, 248, 0.2) 100%)',
+                      border: isPsItem
+                        ? '1px solid rgba(147, 197, 253, 0.5)'
+                        : '1px solid rgba(56, 189, 248, 0.35)',
                       boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
                       display: 'flex',
                       alignItems: 'center',
@@ -201,8 +240,8 @@ export default function CartDrawer({ onOrderCreated }) {
                         width: '100%',
                         height: '100%'
                       }}>
-                        <span style={{ fontSize: '1.05rem', fontWeight: 900, color: 'var(--primary)', letterSpacing: '-0.5px' }}>
-                          R$
+                        <span style={{ fontSize: '1rem', fontWeight: 900, color: isPsItem ? '#FFF' : 'var(--primary)', letterSpacing: '-0.5px' }}>
+                          {isPsItem ? 'PS' : 'R$'}
                         </span>
                       </div>
                     </div>
@@ -332,15 +371,15 @@ export default function CartDrawer({ onOrderCreated }) {
             borderTop: '1px solid var(--border-color)',
             background: 'var(--bg-surface)'
           }}>
-            {/* Target Roblox User Input */}
+            {/* Target Account Input */}
             <div style={{ marginBottom: '1rem' }}>
               <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
-                Usuario de Roblox para la Recarga:
+                {targetAccountLabel}
               </label>
               <input
                 type="text"
                 className="input-field"
-                placeholder="Ej: RobloxPlayer2026"
+                placeholder={targetAccountPlaceholder}
                 value={robloxUsername}
                 onChange={(e) => setRobloxUsername(e.target.value)}
               />

@@ -1,7 +1,61 @@
 import React from 'react';
-import { ShoppingCart, Clock, Gift } from 'lucide-react';
+import { ShoppingCart } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+
+function RobuxCoinSvg({ size = 34 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <polygon
+        points="18,2 32,10 32,26 18,34 4,26 4,10"
+        fill="url(#rbxOuterGrad)"
+        stroke="#FEF08A"
+        strokeWidth="2"
+      />
+      <polygon
+        points="18,7 27.5,12.5 27.5,23.5 18,29 8.5,23.5 8.5,12.5"
+        fill="#B45309"
+        stroke="#FDE68A"
+        strokeWidth="1.4"
+      />
+      <rect x="14.5" y="14.5" width="7" height="7" rx="1.4" fill="#FEF08A" />
+      <defs>
+        <linearGradient id="rbxOuterGrad" x1="4" y1="2" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#FDE047" />
+          <stop offset="1" stopColor="#D97706" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
+function PlayStationLogoSvg({ size = 32 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <circle cx="16" cy="16" r="15" fill="url(#psCircleGrad)" stroke="rgba(147, 197, 253, 0.75)" strokeWidth="1.5" />
+      <path
+        d="M12.9 7.2v16.4l3.5 1.2V11.5c0-.6.3-1 .8-.8.5.2.7.6.7 1.2v5.2c2.3 1.1 4.2.1 4.2-2.8 0-2.7-1.1-4.1-3.9-5.1l-5.3-2z"
+        fill="#FFFFFF"
+      />
+      <path
+        d="M11.6 20.1l-5.2 1.8c-1.4.5-1.6 1.4-.3 1.9 1.3.5 3 .3 4.4-.2l1.1-.4v-3.1z"
+        fill="#FFFFFF"
+        opacity="0.95"
+      />
+      <path
+        d="M25 20.3c-1.5-.5-3.4-.5-5 .1l-2.4.8v2.9l3.8-1.3c.8-.3 1.6-.2 2 .1.3.2 0 .6-.8.9l-5 1.7v2.3l7.2-2.5c2-.7 2.4-1.8.2-2.5z"
+        fill="#FFFFFF"
+        opacity="0.95"
+      />
+      <defs>
+        <linearGradient id="psCircleGrad" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#2563EB" />
+          <stop offset="1" stopColor="#003087" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
 
 export default function ProductCard({ product, usdtRate = 792 }) {
   const { addToCart } = useCart();
@@ -13,55 +67,78 @@ export default function ProductCard({ product, usdtRate = 792 }) {
       return;
     }
     addToCart(product);
-    showToast(`¡"${product.title}" añadido al carrito!`);
   };
 
   const isOutOfStock = product.stock <= 0;
+  const isPlayStation = product.category && product.category.toLowerCase() === 'playstation';
   const rateNum = parseFloat(usdtRate) || 792;
-  const priceInBs = (product.price * rateNum).toLocaleString('es-VE', {
-    minimumFractionDigits: 2,
+  const hasFixedBs = product.priceBs && parseFloat(product.priceBs) > 0;
+  const rawBs = hasFixedBs ? parseFloat(product.priceBs) : (product.price * rateNum);
+  const isWholeBs = Number.isInteger(rawBs);
+  const priceInBs = rawBs.toLocaleString('es-VE', {
+    minimumFractionDigits: hasFixedBs && isWholeBs ? 0 : 2,
     maximumFractionDigits: 2
   });
+
   const hasCustomImage = product.imageUrl && !product.imageUrl.includes('unsplash');
   const robuxQty = parseInt(product.robuxAmount, 10) || 0;
+  const usdVal = parseFloat(product.usdValue) || 0;
 
   return (
     <div
-      className="glass-card product-card-hover"
+      className={`glass-card catalog-compact-card ${isPlayStation ? 'catalog-card-ps' : 'catalog-card-rbx'}`}
       style={{
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
         overflow: 'hidden',
         position: 'relative',
-        opacity: isOutOfStock ? 0.75 : 1,
-        border: '1px solid rgba(56, 189, 248, 0.2)',
-        background: 'linear-gradient(155deg, rgba(16, 28, 42, 0.92) 0%, rgba(10, 18, 26, 0.96) 100%)'
+        opacity: isOutOfStock ? 0.72 : 1,
+        borderRadius: '16px',
+        border: isPlayStation
+          ? '1px solid rgba(59, 130, 246, 0.35)'
+          : '1px solid rgba(56, 189, 248, 0.26)',
+        background: isPlayStation
+          ? 'linear-gradient(160deg, rgba(10, 29, 64, 0.94) 0%, rgba(8, 17, 34, 0.98) 100%)'
+          : 'linear-gradient(160deg, rgba(16, 30, 46, 0.94) 0%, rgba(10, 18, 28, 0.98) 100%)'
       }}
     >
-      {/* Badge Ribbon */}
+      {/* Badge Ribbon (e.g. ¡Más Vendido!) */}
       {product.badge && (
-        <div className="product-card-badge" style={{ position: 'absolute', top: '10px', left: '10px', zIndex: 10 }}>
-          <span className="badge badge-primary" style={{ boxShadow: '0 2px 10px rgba(0,0,0,0.5)', fontSize: '0.7rem' }}>
+        <div className="product-card-badge" style={{ position: 'absolute', top: '7px', right: '7px', zIndex: 10 }}>
+          <span style={{
+            display: 'inline-block',
+            background: 'linear-gradient(135deg, #FBBF24 0%, #F59E0B 100%)',
+            color: '#0A121A',
+            fontWeight: 900,
+            fontSize: '0.62rem',
+            padding: '0.16rem 0.5rem',
+            borderRadius: '999px',
+            boxShadow: '0 2px 10px rgba(251, 191, 36, 0.45)',
+            letterSpacing: '0.02em',
+            whiteSpace: 'nowrap'
+          }}>
             {product.badge}
           </span>
         </div>
       )}
 
-      {/* Visual Header: Custom Image or Built-in Gift Card Design */}
+      {/* Compact Visual Header */}
       <div
-        className="product-card-img"
+        className="catalog-card-visual"
         style={{
           width: '100%',
-          height: '165px',
           position: 'relative',
           overflow: 'hidden',
-          background: 'linear-gradient(135deg, #0D1B2A 0%, #1B3A4B 55%, #0A121A 100%)',
+          background: isPlayStation
+            ? 'linear-gradient(135deg, #002366 0%, #0047AB 55%, #0070D1 100%)'
+            : 'linear-gradient(135deg, #0D1F33 0%, #1B3B54 58%, #0C1A28 100%)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '0.75rem',
-          borderBottom: '1px solid rgba(56, 189, 248, 0.15)'
+          borderBottom: isPlayStation
+            ? '1px solid rgba(96, 165, 250, 0.25)'
+            : '1px solid rgba(56, 189, 248, 0.18)'
         }}
       >
         {hasCustomImage ? (
@@ -72,142 +149,53 @@ export default function ProductCard({ product, usdtRate = 792 }) {
               maxWidth: '100%',
               maxHeight: '100%',
               objectFit: 'contain',
-              transition: 'transform 0.3s ease',
               borderRadius: '8px'
             }}
-            className="product-image"
           />
-        ) : (
-          /* Built-in Roblox Gift Card Card Artwork */
-          <div style={{
-            width: '100%',
-            maxWidth: '215px',
-            height: '125px',
-            borderRadius: '14px',
-            background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(30, 58, 95, 0.7) 50%, rgba(15, 23, 42, 0.95) 100%)',
-            border: '1px solid rgba(56, 189, 248, 0.45)',
-            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.15)',
-            padding: '0.75rem 0.9rem',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            position: 'relative'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{
-                fontSize: '0.62rem',
-                fontWeight: 800,
-                letterSpacing: '0.1em',
-                color: '#9BB8CD',
-                textTransform: 'uppercase'
-              }}>
-                ROBLOX GIFT CARD
-              </span>
-              <img
-                src="/logo.png"
-                alt="ROBUX SHOP"
-                style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'contain' }}
-              />
-            </div>
-
-            <div style={{ textAlign: 'center', margin: '0.15rem 0' }}>
-              <div style={{
-                fontSize: '1.65rem',
-                fontWeight: 900,
-                color: '#FFF',
-                letterSpacing: '-0.02em',
-                textShadow: '0 2px 12px rgba(56, 189, 248, 0.5)'
-              }}>
-                {robuxQty > 0 ? `${robuxQty.toLocaleString()} R$` : 'GIFT CARD'}
+        ) : isPlayStation ? (
+          <div className="catalog-card-artwork">
+            <PlayStationLogoSvg size={32} />
+            <div style={{ textAlign: 'left', minWidth: 0 }}>
+              <div className="catalog-card-amount" style={{ color: '#FFF' }}>
+                {usdVal > 0 ? `$${usdVal} USD` : product.title}
+              </div>
+              <div className="catalog-card-subtag" style={{ color: '#BFDBFE' }}>
+                PLAYSTATION
               </div>
             </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.62rem', color: 'var(--primary)', fontWeight: 700 }}>
-                ROBUX SHOP OFICIAL
-              </span>
-              <Gift size={14} color="var(--accent-gold)" />
+          </div>
+        ) : (
+          <div className="catalog-card-artwork">
+            <RobuxCoinSvg size={32} />
+            <div style={{ textAlign: 'left', minWidth: 0 }}>
+              <div className="catalog-card-amount" style={{ color: '#FFF' }}>
+                {robuxQty > 0 ? robuxQty.toLocaleString('es-VE') : product.title}
+              </div>
+              <div className="catalog-card-subtag" style={{ color: '#FDE68A' }}>
+                ROBUX
+              </div>
             </div>
           </div>
         )}
-
-        <div
-          className="product-card-delivery"
-          style={{
-            position: 'absolute',
-            bottom: '6px',
-            left: '8px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.3rem',
-            fontSize: '0.68rem',
-            color: 'var(--text-muted)',
-            background: 'rgba(7, 9, 19, 0.8)',
-            padding: '0.15rem 0.45rem',
-            borderRadius: '10px',
-            border: '1px solid rgba(255, 255, 255, 0.08)'
-          }}
-        >
-          <Clock size={11} color="var(--primary)" />
-          <span>{product.deliveryTime || '1-5 min'}</span>
-        </div>
       </div>
 
-      {/* Product Content Body */}
-      <div className="product-card-body" style={{ padding: '0.9rem', display: 'flex', flexDirection: 'column', flexGrow: 1 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
-          <span style={{ fontSize: '0.68rem', color: 'var(--primary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            {product.category}
-          </span>
-          {robuxQty > 0 && (
-            <span style={{
-              fontSize: '0.72rem',
-              fontWeight: 800,
-              color: 'var(--accent-gold)',
-              background: 'rgba(251, 191, 36, 0.12)',
-              padding: '0.1rem 0.45rem',
-              borderRadius: '10px',
-              border: '1px solid rgba(251, 191, 36, 0.25)'
-            }}>
-              {robuxQty.toLocaleString()} R$
-            </span>
-          )}
-        </div>
+      {/* Compact Body: Title + Exact Bs Price + Add Button */}
+      <div className="catalog-card-body">
+        <div className="catalog-card-title">{product.title}</div>
 
-        <h3 className="product-card-title" style={{ fontSize: '0.98rem', fontWeight: 800, color: '#FFF', marginBottom: '0.35rem', lineHeight: 1.25 }}>
-          {product.title}
-        </h3>
-
-        {product.description && (
-          <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.75rem', lineHeight: 1.4 }}>
-            {product.description}
-          </p>
-        )}
-
-        {/* PRICE DISPLAY EXCLUSIVELY IN BS */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginTop: 'auto',
-          paddingTop: '0.65rem',
-          borderTop: '1px solid rgba(255, 255, 255, 0.08)'
-        }}>
-          <div>
-            <div style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Precio</div>
-            <div className="product-card-price" style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--accent-gold)' }}>
-              Bs. {priceInBs}
-            </div>
+        <div className="catalog-card-footer">
+          <div className="catalog-price-pill">
+            <span className="catalog-price-value">Bs. {priceInBs}</span>
           </div>
 
           <button
+            type="button"
             onClick={handleAddToCart}
             disabled={isOutOfStock}
-            className={`btn btn-sm ${isOutOfStock ? 'btn-outline' : 'btn-primary'}`}
-            style={{ borderRadius: '20px', padding: '0.4rem 0.85rem', fontSize: '0.78rem' }}
+            className={`catalog-add-btn ${isOutOfStock ? 'is-disabled' : isPlayStation ? 'is-ps' : 'is-rbx'}`}
           >
-            <ShoppingCart size={14} />
-            {isOutOfStock ? 'Agotado' : 'Añadir'}
+            <ShoppingCart size={13} />
+            <span>{isOutOfStock ? 'Agotado' : 'Añadir'}</span>
           </button>
         </div>
       </div>

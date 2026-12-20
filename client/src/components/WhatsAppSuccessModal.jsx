@@ -32,17 +32,26 @@ export default function WhatsAppSuccessModal({ orderData, onClose }) {
   const robloxUser = orderData.robloxTargetUser || 'No especificado';
   const orderId = orderData.id || orderData.referenceCode || 'ORD-ORDEN';
   const totalAmountUsd = orderData.totalAmount || orderData.amount || 0;
-  const totalAmountBs = (totalAmountUsd * usdtRate).toFixed(2);
+  const rawTotalBs = orderData.totalAmountBs && orderData.totalAmountBs > 0
+    ? Number(orderData.totalAmountBs)
+    : Number((totalAmountUsd * usdtRate).toFixed(2));
+  const totalAmountBs = rawTotalBs.toLocaleString('es-VE', {
+    minimumFractionDigits: Number.isInteger(rawTotalBs) ? 0 : 2,
+    maximumFractionDigits: 2
+  });
   const itemsText = orderData.items ? orderData.items.map(i => `${i.title} (x${i.quantity})`).join(', ') : 'Recarga de Saldo';
+  const hasPlayStation = orderData.items?.some(i => i.category?.toLowerCase() === 'playstation');
+  const hasRoblox = orderData.items?.some(i => i.category?.toLowerCase() !== 'playstation');
+  const accountFieldLabel = hasPlayStation && !hasRoblox ? 'Cuenta PlayStation' : 'Cuenta / Usuario';
 
-  // Construct pre-filled WhatsApp Message (ROBUX SHOP)
+  // Construct pre-filled WhatsApp Message
   const waText = encodeURIComponent(
     `¡Hola Administrador de ROBUX SHOP! 👋\n` +
     `Acabo de realizar la recarga de mi orden *${orderId}*.\n\n` +
-    `🎮 *Usuario Roblox*: ${robloxUser}\n` +
-    `⚡ *Paquete de Robux*: ${itemsText}\n` +
+    `🎮 *${accountFieldLabel}*: ${robloxUser}\n` +
+    `⚡ *Paquete*: ${itemsText}\n` +
     `💵 *Monto Total*: Bs. ${totalAmountBs}\n\n` +
-    `Quedo atento en esta línea de WhatsApp para recibir mis Robux en mi cuenta de Roblox. ¡Muchas gracias!`
+    `Quedo atento en esta línea de WhatsApp para recibir mi recarga. ¡Muchas gracias!`
   );
 
   const whatsappUrl = `https://wa.me/${supportPhone}?text=${waText}`;
@@ -103,7 +112,7 @@ export default function WhatsAppSuccessModal({ orderData, onClose }) {
           fontSize: '0.85rem'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem', color: 'var(--text-muted)' }}>
-            <span>Usuario Roblox:</span>
+            <span>{accountFieldLabel}:</span>
             <strong style={{ color: '#FFF' }}>{robloxUser}</strong>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem', color: 'var(--text-muted)' }}>
@@ -132,7 +141,7 @@ export default function WhatsAppSuccessModal({ orderData, onClose }) {
           }}
         >
           <MessageSquare size={22} />
-          Contactar Administrador por WhatsApp para Recibir mis Robux
+          Contactar Administrador por WhatsApp para Recibir mi Pedido
         </a>
 
         <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)', marginTop: '0.85rem' }}>

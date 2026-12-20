@@ -40,11 +40,12 @@ export default function AdminDashboardPage() {
   const [quickRate, setQuickRate] = useState(localStorage.getItem('cached_usdt_rate') || '792.00');
   const [savingRate, setSavingRate] = useState(false);
 
-  // Product Form Modal & Inline Gift Card Edit state
+  // Product Form Modal & Inline Catalog Edit state
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [inlineEdits, setInlineEdits] = useState({});
   const [savingInlineId, setSavingInlineId] = useState(null);
+  const [catalogFilter, setCatalogFilter] = useState('Roblox'); // 'Roblox' | 'PlayStation' | 'Todos'
 
   // User Balance adjustment state
   const [selectedUser, setSelectedUser] = useState(null);
@@ -88,9 +89,14 @@ export default function AdminDashboardPage() {
           const next = { ...prev };
           prodRes.products.forEach(p => {
             if (!next[p.id]) {
+              const rateFallback = parseFloat(localStorage.getItem('cached_usdt_rate') || '792') || 792;
+              const existingBs = p.priceBs && parseFloat(p.priceBs) > 0
+                ? p.priceBs
+                : Number(((parseFloat(p.price) || 0) * rateFallback).toFixed(2));
               next[p.id] = {
                 robuxAmount: String(p.robuxAmount || ''),
-                price: String(p.price),
+                usdValue: String(p.usdValue || ''),
+                priceBs: String(existingBs),
                 stock: String(p.stock)
               };
             }
@@ -192,20 +198,25 @@ export default function AdminDashboardPage() {
     const edits = inlineEdits[product.id];
     if (!edits) return;
 
-    const newPrice = parseFloat(edits.price);
+    const newPriceBs = parseFloat(edits.priceBs);
     const newRobux = parseInt(edits.robuxAmount, 10);
+    const newUsdValue = parseFloat(edits.usdValue);
     const newStock = parseInt(edits.stock, 10);
+    const rateNum = parseFloat(siteSettings.usdtRate) || 792;
 
-    if (isNaN(newPrice) || newPrice < 0) {
-      showToast('Ingresa un precio válido.', 'error');
+    if (isNaN(newPriceBs) || newPriceBs < 0) {
+      showToast('Ingresa un precio válido en Bs.', 'error');
       return;
     }
 
     setSavingInlineId(product.id);
     try {
+      const isPs = product.category && product.category.toLowerCase() === 'playstation';
       const payload = {
-        price: newPrice,
-        robuxAmount: isNaN(newRobux) ? (product.robuxAmount || 0) : Math.max(0, newRobux),
+        priceBs: newPriceBs,
+        price: Number((newPriceBs / rateNum).toFixed(2)),
+        robuxAmount: isPs ? 0 : (isNaN(newRobux) ? (product.robuxAmount || 0) : Math.max(0, newRobux)),
+        usdValue: isPs ? (isNaN(newUsdValue) ? (product.usdValue || 0) : Math.max(0, newUsdValue)) : 0,
         stock: isNaN(newStock) ? product.stock : Math.max(0, newStock)
       };
       const res = await apiService.updateProduct(product.id, payload);
@@ -399,7 +410,7 @@ export default function AdminDashboardPage() {
           onClick={() => setActiveTab('products')}
           className={`btn ${activeTab === 'products' ? 'btn-primary' : 'btn-outline'}`}
         >
-          <Gift size={18} /> Gift Cards Roblox ({products.length})
+          <Gift size={18} /> Catálogo Roblox / PS ({products.length})
         </button>
 
         <button
@@ -975,8 +986,17 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* --- TAB 2: GIFT CARDS ROBLOX CATALOG CRUD --- */}
-      {activeTab === 'products' && (
+      {/* --- TAB 2: ROBLOX & PLAYSTATION CATALOG CRUD --- */}
+      {activeTab === 'products' && (() => {
+        const filteredAdminProducts = products.filter(p => {
+          if (catalogFilter === 'Todos') return true;
+          const isPs = p.category && p.category.toLowerCase() === 'playstation';
+          return catalogFilter === 'PlayStation' ? isPs : !isPs;
+        });
+        const rbxCount = products.filter(p => !(p.category && p.category.toLowerCase() === 'playstation')).length;
+        const psCount = products.filter(p => p.category && p.category.toLowerCase() === 'playstation').length;
+
+        return (
         <div>
           <div style={{
             display: 'flex',
@@ -984,18 +1004,18 @@ export default function AdminDashboardPage() {
             alignItems: 'center',
             flexWrap: 'wrap',
             gap: '1rem',
-            marginBottom: '1.5rem'
+            marginBottom: '1.25rem'
           }}>
             <div>
               <h3 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#FFF', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Gift size={22} color="var(--primary)" /> Catálogo de Gift Cards de Roblox ({products.length})
+                <Gift size={22} color="var(--primary)" /> Catálogo Roblox & PlayStation ({products.length})
               </h3>
               <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0.25rem 0 0 0' }}>
-                Modifica directamente la cantidad de Robux y el precio en USD, o añade nuevas Gift Cards al catálogo.
+                Edita precios exactos en Bolívares, stock o añade nuevos paquetes para Roblox o PlayStation.
               </p>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
               <label style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -1023,16 +1043,39 @@ export default function AdminDashboardPage() {
                 }}
                 className="btn btn-primary btn-sm"
               >
-                <PlusCircle size={16} /> Añadir Gift Card
+                <PlusCircle size={16} /> Añadir Paquete
               </button>
             </div>
           </div>
 
+          {/* Filter Tabs: Roblox / PlayStation / Todos */}
+          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+            <button
+              onClick={() => setCatalogFilter('Roblox')}
+              className={`btn btn-sm ${catalogFilter === 'Roblox' ? 'btn-primary' : 'btn-outline'}`}
+            >
+              Catálogo Roblox ({rbxCount})
+            </button>
+            <button
+              onClick={() => setCatalogFilter('PlayStation')}
+              className={`btn btn-sm ${catalogFilter === 'PlayStation' ? 'btn-primary' : 'btn-outline'}`}
+              style={catalogFilter === 'PlayStation' ? { background: 'linear-gradient(135deg, #00439C 0%, #0070D1 100%)', color: '#FFF' } : undefined}
+            >
+              Catálogo PlayStation ({psCount})
+            </button>
+            <button
+              onClick={() => setCatalogFilter('Todos')}
+              className={`btn btn-sm ${catalogFilter === 'Todos' ? 'btn-primary' : 'btn-outline'}`}
+            >
+              Todos ({products.length})
+            </button>
+          </div>
+
           <div className="glass-card" style={{ padding: '1.5rem', overflowX: 'auto' }}>
-            {products.length === 0 ? (
+            {filteredAdminProducts.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-muted)' }}>
                 <Gift size={40} color="var(--primary)" style={{ marginBottom: '0.75rem', opacity: 0.7 }} />
-                <p style={{ marginBottom: '1rem' }}>No hay Gift Cards creadas aún en el catálogo.</p>
+                <p style={{ marginBottom: '1rem' }}>No hay paquetes en esta categoría.</p>
                 <button
                   onClick={() => {
                     setEditingProduct(null);
@@ -1040,60 +1083,63 @@ export default function AdminDashboardPage() {
                   }}
                   className="btn btn-primary btn-sm"
                 >
-                  <PlusCircle size={16} /> Crear Primera Gift Card
+                  <PlusCircle size={16} /> Crear Paquete
                 </button>
               </div>
             ) : (
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>
-                    <th style={{ padding: '0.85rem' }}>Gift Card</th>
-                    <th style={{ padding: '0.85rem' }}>Cantidad de Robux (R$)</th>
-                    <th style={{ padding: '0.85rem' }}>Precio ($ USD) / Bs.</th>
+                    <th style={{ padding: '0.85rem' }}>Paquete</th>
+                    <th style={{ padding: '0.85rem' }}>Valor (R$ / USD)</th>
+                    <th style={{ padding: '0.85rem' }}>Precio Exacto (Bs.)</th>
                     <th style={{ padding: '0.85rem' }}>Stock</th>
                     <th style={{ padding: '0.85rem' }}>Etiqueta</th>
                     <th style={{ padding: '0.85rem', textAlign: 'right' }}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {products.map(p => {
+                  {filteredAdminProducts.map(p => {
+                    const isPs = p.category && p.category.toLowerCase() === 'playstation';
+                    const rateNum = parseFloat(siteSettings.usdtRate) || 792;
+                    const currentBs = p.priceBs && parseFloat(p.priceBs) > 0
+                      ? p.priceBs
+                      : Number(((parseFloat(p.price) || 0) * rateNum).toFixed(2));
                     const editState = inlineEdits[p.id] || {
                       robuxAmount: String(p.robuxAmount || ''),
-                      price: String(p.price),
+                      usdValue: String(p.usdValue || ''),
+                      priceBs: String(currentBs),
                       stock: String(p.stock)
                     };
-                    const rateNum = parseFloat(siteSettings.usdtRate) || 792;
-                    const liveBs = ((parseFloat(editState.price) || 0) * rateNum).toLocaleString('es-VE', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2
-                    });
                     const hasChanges =
-                      String(p.robuxAmount || '') !== String(editState.robuxAmount) ||
-                      Number(p.price) !== Number(parseFloat(editState.price)) ||
+                      (isPs
+                        ? String(p.usdValue || '') !== String(editState.usdValue || '')
+                        : String(p.robuxAmount || '') !== String(editState.robuxAmount || '')) ||
+                      Number(currentBs) !== Number(parseFloat(editState.priceBs)) ||
                       Number(p.stock) !== Number(parseInt(editState.stock, 10));
 
                     return (
                       <tr key={p.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                         <td style={{ padding: '0.85rem' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                            {p.imageUrl && !p.imageUrl.includes('unsplash') ? (
-                              <img src={p.imageUrl} alt={p.title} style={{ width: '42px', height: '42px', borderRadius: '8px', objectFit: 'cover' }} />
-                            ) : (
-                              <div style={{
-                                width: '42px',
-                                height: '42px',
-                                borderRadius: '10px',
-                                background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.2) 0%, rgba(80, 118, 141, 0.3) 100%)',
-                                border: '1px solid rgba(56, 189, 248, 0.35)',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                color: 'var(--primary)',
-                                flexShrink: 0
-                              }}>
-                                <Gift size={20} />
-                              </div>
-                            )}
+                            <div style={{
+                              width: '38px',
+                              height: '38px',
+                              borderRadius: '10px',
+                              background: isPs
+                                ? 'linear-gradient(135deg, #003087 0%, #0070D1 100%)'
+                                : 'linear-gradient(135deg, rgba(56, 189, 248, 0.2) 0%, rgba(80, 118, 141, 0.3) 100%)',
+                              border: isPs ? '1px solid rgba(147, 197, 253, 0.5)' : '1px solid rgba(56, 189, 248, 0.35)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: isPs ? '#FFF' : 'var(--primary)',
+                              fontWeight: 900,
+                              fontSize: '0.82rem',
+                              flexShrink: 0
+                            }}>
+                              {isPs ? 'PS' : 'R$'}
+                            </div>
                             <div>
                               <div style={{ fontWeight: 700, color: '#FFF' }}>{p.title}</div>
                               <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
@@ -1104,35 +1150,46 @@ export default function AdminDashboardPage() {
                         </td>
 
                         <td style={{ padding: '0.85rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                            <input
-                              type="number"
-                              min="0"
-                              className="input-field"
-                              style={{ width: '105px', padding: '0.35rem 0.55rem', fontWeight: 800, color: 'var(--primary)' }}
-                              value={editState.robuxAmount}
-                              onChange={(e) => handleInlineFieldChange(p.id, 'robuxAmount', e.target.value)}
-                              placeholder="800"
-                            />
-                            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--primary)' }}>R$</span>
-                          </div>
+                          {isPs ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#93C5FD' }}>$</span>
+                              <input
+                                type="number"
+                                min="0"
+                                className="input-field"
+                                style={{ width: '90px', padding: '0.35rem 0.55rem', fontWeight: 800, color: '#93C5FD' }}
+                                value={editState.usdValue}
+                                onChange={(e) => handleInlineFieldChange(p.id, 'usdValue', e.target.value)}
+                              />
+                              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#93C5FD' }}>USD</span>
+                            </div>
+                          ) : (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                              <input
+                                type="number"
+                                min="0"
+                                className="input-field"
+                                style={{ width: '100px', padding: '0.35rem 0.55rem', fontWeight: 800, color: 'var(--primary)' }}
+                                value={editState.robuxAmount}
+                                onChange={(e) => handleInlineFieldChange(p.id, 'robuxAmount', e.target.value)}
+                              />
+                              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--primary)' }}>R$</span>
+                            </div>
+                          )}
                         </td>
 
                         <td style={{ padding: '0.85rem' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                            <span style={{ fontSize: '0.82rem', color: 'var(--accent-gold)', fontWeight: 700 }}>$</span>
+                            <span style={{ fontSize: '0.82rem', color: 'var(--accent-gold)', fontWeight: 700 }}>Bs.</span>
                             <input
                               type="number"
                               min="0"
                               step="0.01"
                               className="input-field"
-                              style={{ width: '95px', padding: '0.35rem 0.55rem', fontWeight: 800, color: 'var(--accent-gold)' }}
-                              value={editState.price}
-                              onChange={(e) => handleInlineFieldChange(p.id, 'price', e.target.value)}
+                              style={{ width: '115px', padding: '0.35rem 0.55rem', fontWeight: 800, color: 'var(--accent-gold)' }}
+                              value={editState.priceBs}
+                              onChange={(e) => handleInlineFieldChange(p.id, 'priceBs', e.target.value)}
                             />
-                          </div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-                            Bs. {liveBs}
                           </div>
                         </td>
 
@@ -1148,7 +1205,7 @@ export default function AdminDashboardPage() {
                         </td>
 
                         <td style={{ padding: '0.85rem' }}>
-                          <span className="badge badge-primary">{p.badge || 'Digital'}</span>
+                          {p.badge ? <span className="badge badge-gold">{p.badge}</span> : <span style={{ color: 'var(--text-dim)', fontSize: '0.78rem' }}>—</span>}
                         </td>
 
                         <td style={{ padding: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
@@ -1157,7 +1214,7 @@ export default function AdminDashboardPage() {
                             disabled={savingInlineId === p.id}
                             className={`btn btn-sm ${hasChanges ? 'btn-gold' : 'btn-primary'}`}
                             style={{ marginRight: '0.4rem', padding: '0.35rem 0.65rem' }}
-                            title="Guardar Robux, Precio y Stock"
+                            title="Guardar cambios"
                           >
                             <Save size={14} /> {savingInlineId === p.id ? '...' : 'Guardar'}
                           </button>
@@ -1176,7 +1233,7 @@ export default function AdminDashboardPage() {
                             onClick={() => handleDeleteProduct(p.id, p.title)}
                             className="btn btn-outline btn-sm"
                             style={{ borderColor: 'var(--danger)', color: 'var(--danger)', padding: '0.35rem 0.55rem' }}
-                            title="Eliminar Gift Card"
+                            title="Eliminar paquete"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -1189,7 +1246,8 @@ export default function AdminDashboardPage() {
             )}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* --- TAB 3: ORDERS FULFILLMENT --- */}
       {activeTab === 'orders' && (

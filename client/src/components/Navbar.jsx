@@ -75,18 +75,29 @@ export default function Navbar({ activeCategory, onSelectCategory, onNavigate, c
           </div>
         </div>
 
-        {/* Category Navigation Links - Robux Only */}
-        <nav style={{ display: 'flex', gap: '0.5rem' }}>
+        {/* Category Navigation Links - Roblox & PlayStation */}
+        <nav style={{ display: 'flex', gap: '0.45rem' }}>
           <button
             onClick={() => {
               onNavigate('catalog');
-              onSelectCategory('Robux');
+              onSelectCategory('Roblox');
             }}
-            className={`btn btn-sm ${currentPage === 'catalog' ? 'btn-primary' : 'btn-outline'}`}
+            className={`btn btn-sm ${currentPage === 'catalog' && activeCategory !== 'PlayStation' ? 'btn-primary' : 'btn-outline'}`}
             style={{ borderRadius: '20px' }}
           >
             <Zap size={14} />
-            Recargas Robux
+            Roblox
+          </button>
+          <button
+            onClick={() => {
+              onNavigate('catalog');
+              onSelectCategory('PlayStation');
+            }}
+            className={`btn btn-sm ${currentPage === 'catalog' && activeCategory === 'PlayStation' ? 'btn-primary' : 'btn-outline'}`}
+            style={{ borderRadius: '20px' }}
+          >
+            <Gamepad2 size={14} />
+            PlayStation
           </button>
         </nav>
 

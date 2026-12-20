@@ -15,7 +15,7 @@ import { CheckCircle2, AlertCircle } from 'lucide-react';
 function AppContent() {
   const { toast } = useAuth();
   const [currentPage, setCurrentPage] = useState('catalog'); // 'catalog' | 'profile' | 'admin'
-  const [activeCategory, setActiveCategory] = useState('Todos');
+  const [activeCategory, setActiveCategory] = useState('Roblox');
   const [activePaymentProcess, setActivePaymentProcess] = useState(null);
 
   const handleSelectCategory = (cat) => {

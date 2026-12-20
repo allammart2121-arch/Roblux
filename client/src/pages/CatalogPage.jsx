@@ -1,16 +1,69 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Gift } from 'lucide-react';
+import { Gift, ShieldCheck } from 'lucide-react';
 import { apiService } from '../services/api';
 import ProductCard from '../components/ProductCard';
 
-export default function CatalogPage() {
+function RobuxCoinIcon({ size = 20 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <polygon
+        points="16,2 28,9 28,23 16,30 4,23 4,9"
+        fill="#FBBF24"
+        stroke="#FEF08A"
+        strokeWidth="2"
+      />
+      <polygon
+        points="16,6.5 24,11 24,21 16,25.5 8,21 8,11"
+        fill="#D97706"
+        stroke="#FDE68A"
+        strokeWidth="1.2"
+      />
+      <rect x="13" y="13" width="6" height="6" rx="1" fill="#FEF08A" />
+    </svg>
+  );
+}
+
+function PlayStationIcon({ size = 20 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <path
+        d="M12.6 5.5v19.8l4.1 1.4V10.6c0-.8.3-1.2.9-1 .6.2.8.8.8 1.5v6.2c2.8 1.3 5 .1 5-3.4 0-3.3-1.3-5-4.7-6.2L12.6 5.5z"
+        fill="currentColor"
+      />
+      <path
+        d="M11.1 21.1l-6.4 2.2c-1.7.6-2 1.8-.3 2.4 1.6.6 3.7.4 5.4-.2l1.3-.5v-3.9z"
+        fill="currentColor"
+        opacity="0.92"
+      />
+      <path
+        d="M27.3 21.3c-1.8-.6-4.2-.6-6.2.1l-2.9 1v3.6l4.6-1.6c1-.3 2-.2 2.4.1.4.3 0 .8-1 1.1l-6 2.1v2.8l8.8-3.1c2.4-.9 2.9-2.2.3-3.1z"
+        fill="currentColor"
+        opacity="0.92"
+      />
+    </svg>
+  );
+}
+
+export default function CatalogPage({ activeCategory, onSelectCategory }) {
   const [usdtRate, setUsdtRate] = useState(() => {
     const cached = localStorage.getItem('cached_usdt_rate');
     return cached ? parseFloat(cached) : 792;
   });
-  const [giftCardsCatalogActive, setGiftCardsCatalogActive] = useState(true);
-  const [giftCards, setGiftCards] = useState([]);
-  const [bannerNotice, setBannerNotice] = useState('¡Recargas de Robux activas las 24 horas!');
+  const [catalogActive, setCatalogActive] = useState(true);
+  const [allProducts, setAllProducts] = useState([]);
+  const [bannerNotice, setBannerNotice] = useState('¡Recargas activas las 24 horas!');
+  const [localCatalog, setLocalCatalog] = useState('Roblox');
+  const selectedCatalog =
+    activeCategory === 'PlayStation' || activeCategory === 'Roblox'
+      ? activeCategory
+      : localCatalog;
+
+  const handleSelectTab = (tab) => {
+    setLocalCatalog(tab);
+    if (onSelectCategory) {
+      onSelectCategory(tab);
+    }
+  };
 
   const fetchCatalogAndSettings = useCallback(() => {
     apiService.getSettings()
@@ -25,7 +78,7 @@ export default function CatalogPage() {
             }
           }
           if (typeof s.giftCardsCatalogActive === 'boolean') {
-            setGiftCardsCatalogActive(s.giftCardsCatalogActive);
+            setCatalogActive(s.giftCardsCatalogActive);
           }
           if (s.bannerNotice) {
             setBannerNotice(s.bannerNotice);
@@ -34,13 +87,13 @@ export default function CatalogPage() {
       })
       .catch(err => console.error('Error fetching settings:', err));
 
-    apiService.getProducts({ category: 'Gift Card' })
+    apiService.getProducts()
       .then(prodRes => {
         if (prodRes.success && Array.isArray(prodRes.products)) {
-          setGiftCards(prodRes.products);
+          setAllProducts(prodRes.products);
         }
       })
-      .catch(err => console.error('Error fetching gift cards:', err));
+      .catch(err => console.error('Error fetching catalog products:', err));
   }, []);
 
   useEffect(() => {
@@ -53,27 +106,44 @@ export default function CatalogPage() {
     };
   }, [fetchCatalogAndSettings]);
 
+  const robloxProducts = allProducts.filter(
+    p => p.category && p.category.toLowerCase() !== 'playstation'
+  );
+  const playstationProducts = allProducts.filter(
+    p => p.category && p.category.toLowerCase() === 'playstation'
+  );
+
+  const visibleProducts = selectedCatalog === 'PlayStation' ? playstationProducts : robloxProducts;
+  const isPlayStation = selectedCatalog === 'PlayStation';
+
   return (
     <div style={{ paddingBottom: '4rem' }}>
       
       {/* HERO BANNER SECTION */}
       <section style={{
         position: 'relative',
-        background: 'linear-gradient(180deg, rgba(80, 118, 141, 0.2) 0%, rgba(10, 18, 26, 0) 100%)',
-        padding: '3rem 0 2rem 0',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.05)'
+        background: isPlayStation
+          ? 'linear-gradient(180deg, rgba(0, 112, 209, 0.22) 0%, rgba(10, 18, 26, 0) 100%)'
+          : 'linear-gradient(180deg, rgba(80, 118, 141, 0.22) 0%, rgba(10, 18, 26, 0) 100%)',
+        padding: '2.1rem 0 1.5rem 0',
+        borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
+        transition: 'background 0.3s ease'
       }}>
         <div className="container" style={{ textAlign: 'center', position: 'relative', zIndex: 2 }}>
           
           {/* Brand Icon Emblem */}
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.85rem' }}>
             <div style={{
-              width: '96px',
-              height: '96px',
+              width: '74px',
+              height: '74px',
               borderRadius: '50%',
-              padding: '4px',
-              background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.5) 0%, rgba(80, 118, 141, 0.3) 100%)',
-              boxShadow: '0 0 30px rgba(56, 189, 248, 0.35)',
+              padding: '3px',
+              background: isPlayStation
+                ? 'linear-gradient(135deg, rgba(59, 130, 246, 0.65) 0%, rgba(0, 67, 156, 0.45) 100%)'
+                : 'linear-gradient(135deg, rgba(56, 189, 248, 0.5) 0%, rgba(80, 118, 141, 0.3) 100%)',
+              boxShadow: isPlayStation
+                ? '0 0 28px rgba(37, 99, 235, 0.45)'
+                : '0 0 26px rgba(56, 189, 248, 0.35)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
@@ -92,85 +162,163 @@ export default function CatalogPage() {
           </div>
 
           <h1 style={{
-            fontSize: 'clamp(2rem, 5vw, 3.2rem)',
+            fontSize: 'clamp(1.65rem, 4.2vw, 2.65rem)',
             fontWeight: 900,
             lineHeight: 1.15,
             color: '#FFF',
-            marginBottom: '1rem'
+            marginBottom: '0.55rem'
           }}>
-            Gift Cards <span style={{ color: 'var(--primary)' }}>Robux</span> Oficiales <br />
-            <span style={{ color: '#9BB8CD' }}>Entrega Digital e Instantánea</span>
+            Catálogo Oficial <span style={{ color: 'var(--primary)' }}>Roblox</span> &{' '}
+            <span style={{ color: '#60A5FA' }}>PlayStation</span>
           </h1>
 
           <p style={{
-            fontSize: '1.05rem',
+            fontSize: '0.94rem',
             color: 'var(--text-muted)',
-            maxWidth: '640px',
-            margin: '0 auto',
-            lineHeight: 1.6
+            maxWidth: '580px',
+            margin: '0 auto 0.85rem auto',
+            lineHeight: 1.5
           }}>
-            {bannerNotice} Precios en Bolívares y entrega inmediata.
+            {bannerNotice}
           </p>
+
+          <div style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.45rem',
+            background: 'rgba(15, 23, 42, 0.78)',
+            border: '1px solid rgba(56, 189, 248, 0.3)',
+            borderRadius: '999px',
+            padding: '0.32rem 0.9rem',
+            fontSize: '0.78rem',
+            fontWeight: 700,
+            color: '#E2F1FA'
+          }}>
+            <ShieldCheck size={14} color="var(--primary)" />
+            <span>Pago Móvil • Tasa BCV • Entrega Rápida y Segura</span>
+          </div>
 
         </div>
       </section>
 
-      {/* GIFT CARDS ROBLOX CATALOG */}
-      <section className="container" style={{ marginTop: '2.5rem' }}>
-        {giftCardsCatalogActive && giftCards.length > 0 ? (
-          <>
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '0.75rem',
-              marginBottom: '1.5rem'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div style={{
-                  width: '42px',
-                  height: '42px',
-                  borderRadius: '12px',
-                  background: 'rgba(56, 189, 248, 0.15)',
-                  border: '1px solid rgba(56, 189, 248, 0.35)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'var(--primary)'
-                }}>
-                  <Gift size={22} />
-                </div>
-                <div>
-                  <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: '#FFF', margin: 0 }}>
-                    Gift Cards Oficiales de Roblox
-                  </h2>
-                  <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', margin: 0 }}>
-                    Tarjetas digitales con código canjeable directo por Robux en tu cuenta
-                  </p>
-                </div>
-              </div>
-            </div>
+      {/* SPLIT CATALOG SWITCHER & 2-COLUMN COMPACT GRID */}
+      <section className="container" style={{ marginTop: '1.5rem' }}>
+        <div style={{ maxWidth: '760px', margin: '0 auto' }}>
 
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-              gap: '1.25rem'
-            }}>
-              {giftCards.map(card => (
-                <ProductCard key={card.id} product={card} usdtRate={usdtRate} />
-              ))}
-            </div>
-          </>
-        ) : (
-          <div className="glass-card" style={{ textAlign: 'center', padding: '3rem 1.5rem', color: 'var(--text-muted)' }}>
-            <Gift size={42} color="var(--primary)" style={{ marginBottom: '0.75rem', opacity: 0.75 }} />
-            <h3 style={{ color: '#FFF', marginBottom: '0.4rem' }}>Catálogo en actualización</h3>
-            <p style={{ fontSize: '0.88rem', margin: 0 }}>
-              Muy pronto habrá nuevas Gift Cards disponibles.
-            </p>
+          {/* TWO TOP BUTTONS: ROBLOX & PLAYSTATION */}
+          <div className="catalog-switcher" role="tablist" aria-label="Seleccionar catálogo">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedCatalog === 'Roblox'}
+              onClick={() => handleSelectTab('Roblox')}
+              className={`catalog-tab-btn ${selectedCatalog === 'Roblox' ? 'catalog-tab-roblox-active' : ''}`}
+            >
+              <RobuxCoinIcon size={22} />
+              <span className="catalog-tab-label">
+                <span>Catálogo Roblox</span>
+                <small>{robloxProducts.length} paquetes</small>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={selectedCatalog === 'PlayStation'}
+              onClick={() => handleSelectTab('PlayStation')}
+              className={`catalog-tab-btn ${selectedCatalog === 'PlayStation' ? 'catalog-tab-ps-active' : ''}`}
+            >
+              <span className="catalog-ps-badge-icon">
+                <PlayStationIcon size={20} />
+              </span>
+              <span className="catalog-tab-label">
+                <span>Catálogo PlayStation</span>
+                <small>{playstationProducts.length} paquetes</small>
+              </span>
+            </button>
           </div>
-        )}
+
+          {catalogActive && visibleProducts.length > 0 ? (
+            <>
+              {/* Active Catalog Header */}
+              <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '0.6rem',
+                marginBottom: '1rem',
+                padding: '0.75rem 1rem',
+                borderRadius: '14px',
+                background: isPlayStation
+                  ? 'linear-gradient(135deg, rgba(0, 67, 156, 0.28) 0%, rgba(15, 23, 42, 0.65) 100%)'
+                  : 'linear-gradient(135deg, rgba(56, 189, 248, 0.14) 0%, rgba(15, 23, 42, 0.65) 100%)',
+                border: isPlayStation
+                  ? '1px solid rgba(59, 130, 246, 0.35)'
+                  : '1px solid rgba(56, 189, 248, 0.28)'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                  <div style={{
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: '11px',
+                    background: isPlayStation
+                      ? 'linear-gradient(135deg, #00439C 0%, #0070D1 100%)'
+                      : 'rgba(56, 189, 248, 0.15)',
+                    border: isPlayStation
+                      ? '1px solid rgba(96, 165, 250, 0.5)'
+                      : '1px solid rgba(56, 189, 248, 0.35)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#FFF',
+                    flexShrink: 0
+                  }}>
+                    {isPlayStation ? <PlayStationIcon size={20} /> : <RobuxCoinIcon size={22} />}
+                  </div>
+                  <div>
+                    <h2 style={{ fontSize: '1.18rem', fontWeight: 800, color: '#FFF', margin: 0 }}>
+                      {isPlayStation ? 'Catálogo PlayStation' : 'Catálogo Robux'}
+                    </h2>
+                    <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
+                      {isPlayStation
+                        ? '¡Los mejores precios de PlayStation en Venezuela! Directo a tu cuenta'
+                        : '¡Los mejores precios de Robux en Venezuela! Directo a tu cuenta'}
+                    </p>
+                  </div>
+                </div>
+
+                <span style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  color: isPlayStation ? '#93C5FD' : 'var(--primary)',
+                  background: isPlayStation ? 'rgba(37, 99, 235, 0.2)' : 'rgba(56, 189, 248, 0.12)',
+                  border: isPlayStation ? '1px solid rgba(96, 165, 250, 0.35)' : '1px solid rgba(56, 189, 248, 0.3)',
+                  padding: '0.25rem 0.65rem',
+                  borderRadius: '999px'
+                }}>
+                  Pago Móvil • Tasa BCV
+                </span>
+              </div>
+
+              {/* 2-COLUMN COMPACT CATALOG GRID */}
+              <div className="catalog-two-col-grid">
+                {visibleProducts.map(item => (
+                  <ProductCard key={item.id} product={item} usdtRate={usdtRate} />
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="glass-card" style={{ textAlign: 'center', padding: '2.5rem 1.25rem', color: 'var(--text-muted)' }}>
+              <Gift size={38} color="var(--primary)" style={{ marginBottom: '0.75rem', opacity: 0.75 }} />
+              <h3 style={{ color: '#FFF', marginBottom: '0.35rem' }}>Catálogo en actualización</h3>
+              <p style={{ fontSize: '0.86rem', margin: 0 }}>
+                Muy pronto habrá nuevos paquetes de {selectedCatalog} disponibles.
+              </p>
+            </div>
+          )}
+
+        </div>
       </section>
 
     </div>

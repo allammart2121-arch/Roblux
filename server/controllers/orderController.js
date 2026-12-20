@@ -16,14 +16,16 @@ exports.createOrder = async (req, res, next) => {
     }
 
     let calculatedTotal = 0;
+    let calculatedTotalBs = 0;
     const orderItems = [];
+    const settings = db.getSettings();
+    const currentRate = parseFloat(settings.usdtRate) || 792;
 
     // Verify inventory stock & compute total
     for (const item of items) {
       let product = db.getProductById(item.productId);
       if (!product && item.productId && item.productId.startsWith('robux-custom-')) {
         const robuxAmt = parseInt(item.productId.replace('robux-custom-', ''), 10) || 50;
-        const settings = db.getSettings();
         const unitPrice = typeof settings.robuxUnitPrice === 'number' ? settings.robuxUnitPrice : 0.01;
         const extraFee = typeof settings.robuxExtraFee === 'number' ? settings.robuxExtraFee : 0.60;
         const customPrice = Number(((robuxAmt * unitPrice) + extraFee).toFixed(2));
@@ -33,6 +35,7 @@ exports.createOrder = async (req, res, next) => {
           category: 'Robux',
           subcategory: 'Robux',
           price: customPrice,
+          priceBs: 0,
           stock: 99999,
           imageUrl: item.imageUrl || '',
           deliveryTime: 'Instantánea (1-5 min)'
@@ -54,22 +57,31 @@ exports.createOrder = async (req, res, next) => {
         });
       }
 
-      const itemTotal = product.price * qty;
+      const hasFixedBs = product.priceBs && parseFloat(product.priceBs) > 0;
+      const unitBs = hasFixedBs ? parseFloat(product.priceBs) : Number((product.price * currentRate).toFixed(2));
+      const unitUsd = hasFixedBs ? Number((unitBs / currentRate).toFixed(4)) : product.price;
+
+      const itemTotal = unitUsd * qty;
+      const itemTotalBs = unitBs * qty;
       calculatedTotal += itemTotal;
+      calculatedTotalBs += itemTotalBs;
 
       orderItems.push({
         productId: product.id,
         title: product.title,
         category: product.category,
-        price: product.price,
+        price: Number(unitUsd.toFixed(2)),
+        priceBs: Number(unitBs.toFixed(2)),
         quantity: qty,
         itemTotal: Number(itemTotal.toFixed(2)),
+        itemTotalBs: Number(itemTotalBs.toFixed(2)),
         imageUrl: product.imageUrl,
         deliveryTime: product.deliveryTime
       });
     }
 
     calculatedTotal = Number(calculatedTotal.toFixed(2));
+    calculatedTotalBs = Number(calculatedTotalBs.toFixed(2));
 
     // Handle Payment Method
     if (paymentMethod === 'wallet') {
@@ -96,6 +108,7 @@ exports.createOrder = async (req, res, next) => {
       userId,
       items: orderItems,
       totalAmount: calculatedTotal,
+      totalAmountBs: calculatedTotalBs,
       paymentMethod,
       robloxTargetUser: robloxTargetUser || currentUser.robloxUsername || currentUser.username,
       status: 'Entregado',
