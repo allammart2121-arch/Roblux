@@ -2,6 +2,7 @@ import React from 'react';
 import { ShoppingCart } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { formatBs, formatThousands, getProductPriceBs } from '../utils/formatBs';
 
 function RobuxCoinSvg({ size = 34 }) {
   return (
@@ -71,14 +72,8 @@ export default function ProductCard({ product, usdtRate = 792 }) {
 
   const isOutOfStock = product.stock <= 0;
   const isPlayStation = product.category && product.category.toLowerCase() === 'playstation';
-  const rateNum = parseFloat(usdtRate) || 792;
-  const hasFixedBs = product.priceBs && parseFloat(product.priceBs) > 0;
-  const rawBs = hasFixedBs ? parseFloat(product.priceBs) : (product.price * rateNum);
-  const isWholeBs = Number.isInteger(rawBs);
-  const priceInBs = rawBs.toLocaleString('es-VE', {
-    minimumFractionDigits: hasFixedBs && isWholeBs ? 0 : 2,
-    maximumFractionDigits: 2
-  });
+  const rawBs = getProductPriceBs(product, usdtRate);
+  const priceFormatted = formatBs(rawBs);
 
   const hasCustomImage = product.imageUrl && !product.imageUrl.includes('unsplash');
   const robuxQty = parseInt(product.robuxAmount, 10) || 0;
@@ -87,6 +82,11 @@ export default function ProductCard({ product, usdtRate = 792 }) {
   return (
     <div
       className={`glass-card catalog-compact-card ${isPlayStation ? 'catalog-card-ps' : 'catalog-card-rbx'}`}
+      data-product-id={product.id}
+      data-price={rawBs}
+      data-price-bs={rawBs}
+      data-price-formatted={priceFormatted}
+      data-robux={robuxQty || undefined}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -103,7 +103,7 @@ export default function ProductCard({ product, usdtRate = 792 }) {
           : 'linear-gradient(160deg, rgba(16, 30, 46, 0.94) 0%, rgba(10, 18, 28, 0.98) 100%)'
       }}
     >
-      {/* Badge Ribbon (e.g. ¡Más Vendido!) */}
+      {/* Badge Ribbon (e.g. Más vendido) */}
       {product.badge && (
         <div className="product-card-badge" style={{ position: 'absolute', top: '7px', right: '7px', zIndex: 10 }}>
           <span style={{
@@ -157,10 +157,10 @@ export default function ProductCard({ product, usdtRate = 792 }) {
             <PlayStationLogoSvg size={32} />
             <div style={{ textAlign: 'left', minWidth: 0 }}>
               <div className="catalog-card-amount" style={{ color: '#FFF' }}>
-                {usdVal > 0 ? `$${usdVal} USD` : product.title}
+                {usdVal > 0 ? `Tarjeta ${usdVal}` : product.title}
               </div>
               <div className="catalog-card-subtag" style={{ color: '#BFDBFE' }}>
-                PLAYSTATION
+                GIFT CARD PLAYSTATION
               </div>
             </div>
           </div>
@@ -169,10 +169,10 @@ export default function ProductCard({ product, usdtRate = 792 }) {
             <RobuxCoinSvg size={32} />
             <div style={{ textAlign: 'left', minWidth: 0 }}>
               <div className="catalog-card-amount" style={{ color: '#FFF' }}>
-                {robuxQty > 0 ? robuxQty.toLocaleString('es-VE') : product.title}
+                {robuxQty > 0 ? formatThousands(robuxQty) : product.title}
               </div>
               <div className="catalog-card-subtag" style={{ color: '#FDE68A' }}>
-                ROBUX
+                GIFT CARD ROBUX
               </div>
             </div>
           </div>
@@ -184,14 +184,15 @@ export default function ProductCard({ product, usdtRate = 792 }) {
         <div className="catalog-card-title">{product.title}</div>
 
         <div className="catalog-card-footer">
-          <div className="catalog-price-pill">
-            <span className="catalog-price-value">Bs. {priceInBs}</span>
+          <div className="catalog-price-pill" data-price={rawBs}>
+            <span className="catalog-price-value">{priceFormatted}</span>
           </div>
 
           <button
             type="button"
             onClick={handleAddToCart}
             disabled={isOutOfStock}
+            data-price={rawBs}
             className={`catalog-add-btn ${isOutOfStock ? 'is-disabled' : isPlayStation ? 'is-ps' : 'is-rbx'}`}
           >
             <ShoppingCart size={13} />

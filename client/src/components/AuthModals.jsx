@@ -82,7 +82,7 @@ export default function AuthModals() {
               />
               <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#FFF' }}>Iniciar Sesión</h2>
               <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                Accede a tu billetera virtual e historial de compras en ROBUX SHOP.
+                Accede a tus facturas y códigos Gift Card en ROBUX SHOP.
               </p>
             </div>
 
@@ -155,7 +155,7 @@ export default function AuthModals() {
               />
               <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#FFF' }}>Crear Cuenta</h2>
               <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                Únete a la plataforma de recargas Roblox más segura.
+                Crea tu cuenta para comprar Gift Cards y recibir tus facturas y códigos.
               </p>
             </div>
 
@@ -185,19 +185,6 @@ export default function AuthModals() {
                   value={regWhatsapp}
                   onChange={(e) => setRegWhatsapp(e.target.value)}
                   required
-                />
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>
-                  Usuario de Roblox (Opcional):
-                </label>
-                <input
-                  type="text"
-                  className="input-field"
-                  placeholder="TuUserEnRoblox"
-                  value={regRobloxUsername}
-                  onChange={(e) => setRegRobloxUsername(e.target.value)}
                 />
               </div>
 

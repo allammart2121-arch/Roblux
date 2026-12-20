@@ -7,8 +7,7 @@ import CatalogPage from './pages/CatalogPage';
 import ProfilePage from './pages/ProfilePage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
 import CartDrawer from './components/CartDrawer';
-import WalletDepositModal from './components/WalletDepositModal';
-import PaymentGatewayModal from './components/PaymentGatewayModal';
+import OrderInvoiceModal from './components/OrderInvoiceModal';
 import AuthModals from './components/AuthModals';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 
@@ -16,7 +15,7 @@ function AppContent() {
   const { toast } = useAuth();
   const [currentPage, setCurrentPage] = useState('catalog'); // 'catalog' | 'profile' | 'admin'
   const [activeCategory, setActiveCategory] = useState('Roblox');
-  const [activePaymentProcess, setActivePaymentProcess] = useState(null);
+  const [activeInvoiceOrder, setActiveInvoiceOrder] = useState(null);
 
   const handleSelectCategory = (cat) => {
     setActiveCategory(cat);
@@ -51,19 +50,20 @@ function AppContent() {
           />
         )}
 
-        {currentPage === 'profile' && <ProfilePage />}
+        {currentPage === 'profile' && (
+          <ProfilePage onViewInvoice={(order) => setActiveInvoiceOrder(order)} />
+        )}
 
         {currentPage === 'admin' && <AdminDashboardPage />}
       </main>
 
       {/* Global Drawers & Modals */}
-      <CartDrawer />
-      <WalletDepositModal onStartPaymentProcess={(paymentData) => setActivePaymentProcess(paymentData)} />
-      
-      {activePaymentProcess && (
-        <PaymentGatewayModal
-          paymentData={activePaymentProcess}
-          onClose={() => setActivePaymentProcess(null)}
+      <CartDrawer onOrderCreated={(order) => setActiveInvoiceOrder(order)} />
+
+      {activeInvoiceOrder && (
+        <OrderInvoiceModal
+          orderData={activeInvoiceOrder}
+          onClose={() => setActiveInvoiceOrder(null)}
         />
       )}
 

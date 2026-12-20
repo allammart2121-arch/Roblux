@@ -1,40 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { ShoppingCart, Wallet, User, LogOut, Zap, Gamepad2, PlusCircle } from 'lucide-react';
+import React from 'react';
+import { ShoppingCart, User, LogOut, Zap, Gamepad2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { apiService } from '../services/api';
 
 export default function Navbar({ activeCategory, onSelectCategory, onNavigate, currentPage }) {
-  const { user, logout, setAuthModal, setWalletModalOpen } = useAuth();
+  const { user, logout, setAuthModal } = useAuth();
   const { totalItems, setIsCartOpen } = useCart();
-  const [usdtRate, setUsdtRate] = useState(() => {
-    const cached = localStorage.getItem('cached_usdt_rate');
-    return cached ? parseFloat(cached) : 792;
-  });
-
-  useEffect(() => {
-    const syncRate = () => {
-      apiService.getSettings()
-        .then(res => {
-          if (res.success && res.settings && res.settings.usdtRate) {
-            const r = parseFloat(res.settings.usdtRate);
-            setUsdtRate(prev => (prev !== r ? r : prev));
-            localStorage.setItem('cached_usdt_rate', String(r));
-          }
-        })
-        .catch(err => console.error('Error fetching rate for navbar:', err));
-    };
-
-    syncRate();
-    const interval = setInterval(syncRate, 15000);
-    window.addEventListener('focus', syncRate);
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener('focus', syncRate);
-    };
-  }, []);
-
-  const balanceInBs = ((parseFloat(user?.walletBalance || 0)) * usdtRate).toFixed(2);
 
   return (
     <header style={{
@@ -70,7 +41,7 @@ export default function Navbar({ activeCategory, onSelectCategory, onNavigate, c
               ROBUX <span style={{ color: 'var(--primary)' }}>SHOP</span>
             </div>
             <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-              Tienda Oficial de Robux
+              Gift Cards Digitales
             </div>
           </div>
         </div>
@@ -101,38 +72,11 @@ export default function Navbar({ activeCategory, onSelectCategory, onNavigate, c
           </button>
         </nav>
 
-        {/* User Profile & Balance & Cart Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        {/* User Profile & Cart Controls (No Wallet / Deposit) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
           
           {user ? (
             <>
-              {/* User Balance Badge - EXCLUSIVELY IN BS ("Mi Saldo") */}
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                background: 'rgba(255, 215, 0, 0.08)',
-                border: '1px solid rgba(255, 215, 0, 0.3)',
-                borderRadius: '30px',
-                padding: '0.3rem 0.4rem 0.3rem 0.85rem',
-                gap: '0.6rem'
-              }}>
-                <Wallet size={16} color="var(--accent-gold)" />
-                <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.1 }}>
-                  <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Mi Saldo</span>
-                  <span style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--accent-gold)' }}>
-                    Bs. {balanceInBs}
-                  </span>
-                </div>
-                <button
-                  onClick={() => setWalletModalOpen(true)}
-                  className="btn btn-gold btn-sm"
-                  style={{ borderRadius: '20px', padding: '0.35rem 0.75rem', fontSize: '0.75rem' }}
-                >
-                  <PlusCircle size={14} /> Recargar
-                </button>
-              </div>
-
-              {/* User Dropdown / Profile Button */}
               <button
                 onClick={() => onNavigate('profile')}
                 className={`btn btn-sm ${currentPage === 'profile' ? 'btn-primary' : 'btn-outline'}`}

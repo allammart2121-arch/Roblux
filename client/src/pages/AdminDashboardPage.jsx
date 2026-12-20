@@ -6,6 +6,7 @@ import {
 import { apiService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import ProductFormModal from '../components/ProductFormModal';
+import { formatBs } from '../utils/formatBs';
 
 export default function AdminDashboardPage() {
   const { user, showToast, refreshBalance } = useAuth();
@@ -52,12 +53,17 @@ export default function AdminDashboardPage() {
   const [balanceAmount, setBalanceAmount] = useState('');
   const [balanceMode, setBalanceMode] = useState('add'); // 'add' | 'subtract' | 'set'
 
+  // Order Gift Card code delivery state
+  const [orderCodeInputs, setOrderCodeInputs] = useState({});
+  const [deliveringOrderId, setDeliveringOrderId] = useState(null);
+  const prevPendingOrderCountRef = React.useRef(null);
+
   useEffect(() => {
     fetchAdminData(true);
-    // Auto refresh every 15 seconds to check ONLY for new pending deposits and orders (does not touch settings inputs)
+    // Auto refresh every 8 seconds to notify immediately when a new Gift Card purchase arrives
     const interval = setInterval(() => {
       fetchAdminData(false);
-    }, 15000);
+    }, 8000);
     return () => clearInterval(interval);
   }, []);
 
@@ -106,7 +112,14 @@ export default function AdminDashboardPage() {
       }
 
       const orderRes = await apiService.getAdminOrders();
-      if (orderRes.success) setOrders(orderRes.orders);
+      if (orderRes.success) {
+        setOrders(orderRes.orders);
+        const pendingNow = orderRes.orders.filter(o => o.status === 'Pendiente' || o.status === 'Procesando').length;
+        if (prevPendingOrderCountRef.current !== null && pendingNow > prevPendingOrderCountRef.current) {
+          showToast(`🔔 ¡Nueva compra recibida! Tienes ${pendingNow} pedido(s) esperando PIN.`);
+        }
+        prevPendingOrderCountRef.current = pendingNow;
+      }
 
       const txRes = await apiService.getAdminTransactions();
       if (txRes.success) setTransactions(txRes.transactions.filter(t => t.type === 'deposit'));
@@ -258,6 +271,28 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleDeliverGiftCardCode = async (ord) => {
+    const rawCode = (orderCodeInputs[ord.id] ?? (ord.giftCardCodes || []).join('\n')).trim();
+    if (!rawCode) {
+      showToast('Escribe o pega el PIN de la Gift Card antes de enviarlo al cliente.', 'error');
+      return;
+    }
+    setDeliveringOrderId(ord.id);
+    try {
+      const res = await apiService.updateOrderStatus(ord.id, 'Entregado', {
+        giftCardCodes: rawCode
+      });
+      if (res.success) {
+        showToast(`✅ PIN enviado al cliente para la factura ${ord.id}`);
+        fetchAdminData(false);
+      }
+    } catch (err) {
+      showToast(err.message || 'Error al enviar el PIN de la Gift Card.', 'error');
+    } finally {
+      setDeliveringOrderId(null);
+    }
+  };
+
   // Handlers for Deposits Review
   const handleReviewDeposit = async (transactionId, statusAction) => {
     try {
@@ -344,55 +379,57 @@ export default function AdminDashboardPage() {
         </button>
       </div>
 
-      {/* PROMINENT PENDING DEPOSITS ALERT NOTIFICATION BANNER */}
-      {pendingDepositsList.length > 0 && (
+      {/* PROMINENT PENDING GIFT CARD ORDERS NOTIFICATION BANNER */}
+      {pendingOrdersList.length > 0 && (
         <div style={{
-          background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(245, 158, 11, 0.2) 100%)',
-          border: '1px solid var(--danger)',
+          background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.22) 0%, rgba(239, 68, 68, 0.2) 100%)',
+          border: '1px solid var(--warning)',
           borderRadius: 'var(--radius-md)',
-          padding: '1.25rem 1.5rem',
-          marginBottom: '2rem',
+          padding: '1.2rem 1.4rem',
+          marginBottom: '1.75rem',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          boxShadow: '0 0 20px rgba(239, 68, 68, 0.3)',
-          animation: 'pulse 2s infinite'
+          flexWrap: 'wrap',
+          gap: '1rem',
+          boxShadow: '0 0 24px rgba(245, 158, 11, 0.28)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
             <div style={{
               width: '48px',
               height: '48px',
               borderRadius: '50%',
-              background: 'var(--danger)',
-              color: '#FFF',
+              background: 'var(--warning)',
+              color: '#0A121A',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center'
+              justifyContent: 'center',
+              flexShrink: 0
             }}>
-              <Clock size={28} />
+              <Bell size={26} />
             </div>
             <div>
-              <div style={{ fontSize: '1.1rem', fontWeight: 800, color: '#FFF' }}>
-                🔔 {pendingDepositsList.length} SOLICITUDES DE RECARGA PENDIENTES DE APROBACIÓN
+              <div style={{ fontSize: '1.08rem', fontWeight: 900, color: '#FFF' }}>
+                🔔 {pendingOrdersList.length} NUEVA(S) COMPRA(S) PENDIENTE(S) POR ENVIAR PIN
               </div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                Los clientes enviaron comprobantes de pago. Revisa y haz clic en Aprobar para acreditarles el saldo.
+              <div style={{ fontSize: '0.84rem', color: '#FDE68A' }}>
+                Verifica el Pago Móvil, coloca el PIN de la Gift Card y envíaselo directamente al cliente.
               </div>
             </div>
           </div>
 
           <button
-            onClick={() => setActiveTab('deposits')}
+            onClick={() => setActiveTab('orders')}
             className="btn btn-lg"
             style={{
-              background: 'var(--danger)',
+              background: 'linear-gradient(135deg, #22C55E 0%, #16A34A 100%)',
               color: '#FFF',
               fontWeight: 800,
               borderRadius: '30px',
-              boxShadow: '0 4px 15px rgba(239, 68, 68, 0.4)'
+              boxShadow: '0 4px 16px rgba(34, 197, 94, 0.4)'
             }}
           >
-            Ver y Aprobar Recargas
+            Ver y Poner PIN ({pendingOrdersList.length})
           </button>
         </div>
       )}
@@ -407,35 +444,23 @@ export default function AdminDashboardPage() {
         </button>
 
         <button
+          onClick={() => setActiveTab('orders')}
+          className={`btn ${activeTab === 'orders' ? 'btn-primary' : 'btn-outline'}`}
+          style={{ position: 'relative' }}
+        >
+          <ShoppingBag size={18} /> Órdenes / Enviar PIN ({orders.length})
+          {pendingOrdersList.length > 0 && (
+            <span style={{ background: 'var(--danger)', color: '#FFF', fontSize: '0.72rem', padding: '0.15rem 0.5rem', borderRadius: '10px', fontWeight: 800, marginLeft: '0.35rem' }}>
+              {pendingOrdersList.length} NUEVA(S)
+            </span>
+          )}
+        </button>
+
+        <button
           onClick={() => setActiveTab('products')}
           className={`btn ${activeTab === 'products' ? 'btn-primary' : 'btn-outline'}`}
         >
           <Gift size={18} /> Catálogo Roblox / PS ({products.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('orders')}
-          className={`btn ${activeTab === 'orders' ? 'btn-primary' : 'btn-outline'}`}
-        >
-          <ShoppingBag size={18} /> Control de Órdenes ({orders.length})
-          {pendingOrdersList.length > 0 && (
-            <span style={{ background: 'var(--warning)', color: '#000', fontSize: '0.7rem', padding: '0.1rem 0.4rem', borderRadius: '10px', fontWeight: 800, marginLeft: '0.3rem' }}>
-              {pendingOrdersList.length}
-            </span>
-          )}
-        </button>
-
-        <button
-          onClick={() => setActiveTab('deposits')}
-          className={`btn ${activeTab === 'deposits' ? 'btn-primary' : 'btn-outline'}`}
-          style={{ position: 'relative' }}
-        >
-          <Wallet size={18} /> Recargas / Depósitos ({transactions.length})
-          {pendingDepositsList.length > 0 && (
-            <span style={{ background: 'var(--danger)', color: '#FFF', fontSize: '0.75rem', padding: '0.15rem 0.5rem', borderRadius: '10px', fontWeight: 800, marginLeft: '0.4rem', animation: 'bounce 1s infinite' }}>
-              {pendingDepositsList.length} PENDIENTES
-            </span>
-          )}
         </button>
 
         <button
@@ -528,49 +553,45 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-            {/* Quick Pending Alerts */}
-            <div className="glass-card" style={{ padding: '1.5rem' }}>
-              <h3 style={{ fontSize: '1.1rem', color: '#FFF', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Clock color="var(--warning)" size={20} /> Órdenes Pendientes por Entregar
+          <div className="glass-card" style={{ padding: '1.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <h3 style={{ fontSize: '1.15rem', color: '#FFF', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Bell color="var(--warning)" size={20} /> Compras Pendientes por Enviar PIN ({pendingOrdersList.length})
               </h3>
-              {pendingOrdersList.length === 0 ? (
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>¡Todas las órdenes han sido entregadas!</p>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  {pendingOrdersList.slice(0, 4).map(ord => (
-                    <div key={ord.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.6rem', background: 'rgba(255,255,255,0.03)', borderRadius: '8px' }}>
-                      <div>
-                        <div style={{ fontWeight: 700, color: 'var(--primary)', fontSize: '0.85rem' }}>{ord.id} - {ord.robloxTargetUser}</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{ord.items.map(i => i.title).join(', ')}</div>
-                      </div>
-                      <button onClick={() => setActiveTab('orders')} className="btn btn-sm btn-outline">Ver Orden</button>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <button onClick={() => setActiveTab('orders')} className="btn btn-sm btn-primary">
+                Ir a Órdenes / Enviar PIN
+              </button>
             </div>
-
-            <div className="glass-card" style={{ padding: '1.5rem' }}>
-              <h3 style={{ fontSize: '1.1rem', color: '#FFF', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Wallet color="var(--danger)" size={20} /> Solicitudes de Recarga Pendientes ({pendingDepositsList.length})
-              </h3>
-              {pendingDepositsList.length === 0 ? (
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>No hay depósitos pendientes de revisión.</p>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  {pendingDepositsList.slice(0, 4).map(tx => (
-                    <div key={tx.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.65rem', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '8px' }}>
+            {pendingOrdersList.length === 0 ? (
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>¡Todas las compras tienen su PIN entregado!</p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                {pendingOrdersList.slice(0, 5).map(ord => {
+                  const rateNum = parseFloat(siteSettings.usdtRate) || 792;
+                  const ordBs = ord.totalAmountBs && ord.totalAmountBs > 0
+                    ? ord.totalAmountBs
+                    : Number(((ord.totalAmount || 0) * rateNum).toFixed(2));
+                  return (
+                    <div key={ord.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', padding: '0.8rem', background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.3)', borderRadius: '10px' }}>
                       <div>
-                        <div style={{ fontWeight: 700, color: 'var(--accent-gold)', fontSize: '0.85rem' }}>Ref: {tx.referenceCode} (${tx.amount.toFixed(2)})</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Canal: {tx.paymentMethod.toUpperCase()}</div>
+                        <div style={{ fontWeight: 800, color: 'var(--primary)', fontSize: '0.88rem' }}>
+                          {ord.id} • {ord.customerUsername || 'Cliente'} • <span style={{ color: 'var(--accent-gold)' }}>{formatBs(ordBs)}</span>
+                        </div>
+                        <div style={{ fontSize: '0.78rem', color: '#FFF' }}>
+                          {ord.items.map(i => `${i.title} (x${i.quantity})`).join(', ')}
+                        </div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                          Ref. Pago Móvil: <strong style={{ color: 'var(--primary)', fontFamily: 'monospace' }}>{ord.paymentReference || ord.paymentDetails?.reference || '—'}</strong>
+                        </div>
                       </div>
-                      <button onClick={() => setActiveTab('deposits')} className="btn btn-sm btn-primary">Revisar y Aprobar</button>
+                      <button onClick={() => setActiveTab('orders')} className="btn btn-sm btn-gold">
+                        Poner PIN y Enviar
+                      </button>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1249,59 +1270,224 @@ export default function AdminDashboardPage() {
         );
       })()}
 
-      {/* --- TAB 3: ORDERS FULFILLMENT --- */}
+      {/* --- TAB 3: ORDERS FULFILLMENT & PIN DELIVERY --- */}
       {activeTab === 'orders' && (
         <div>
-          <h3 style={{ fontSize: '1.2rem', color: '#FFF', marginBottom: '1.5rem' }}>Control de Órdenes y Entregas</h3>
+          <h3 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#FFF', marginBottom: '0.35rem' }}>
+            Notificaciones de Compras y Envío Manual de PIN
+          </h3>
+          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
+            Cuando un cliente paga por Pago Móvil aparece aquí arriba. Verifica el pago, escribe o pega el <strong>PIN de la Gift Card</strong> en el apartado y pulsa <strong>Enviar PIN al Cliente</strong>.
+          </p>
+
+          {/* DEDICATED PENDING ORDERS NOTIFICATION CARDS WITH PIN INPUT */}
+          {pendingOrdersList.length > 0 && (
+            <div style={{ marginBottom: '2rem' }}>
+              <h4 style={{ fontSize: '1.05rem', color: 'var(--warning)', marginBottom: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Bell size={19} /> Compras Pendientes por Colocar PIN ({pendingOrdersList.length})
+              </h4>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.15rem' }}>
+                {pendingOrdersList.map(ord => {
+                  const rateNum = parseFloat(siteSettings.usdtRate) || 792;
+                  const ordBs = ord.totalAmountBs && ord.totalAmountBs > 0
+                    ? ord.totalAmountBs
+                    : Number(((ord.totalAmount || 0) * rateNum).toFixed(2));
+                  const pinVal = orderCodeInputs[ord.id] !== undefined
+                    ? orderCodeInputs[ord.id]
+                    : (ord.giftCardCodes || []).join('\n');
+
+                  return (
+                    <div
+                      key={ord.id}
+                      className="glass-card"
+                      style={{
+                        padding: '1.25rem',
+                        border: '1px solid var(--warning)',
+                        boxShadow: '0 0 20px rgba(245, 158, 11, 0.22)'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
+                        <div>
+                          <span className="badge badge-gold">PENDIENTE DE PIN</span>
+                          <div style={{ fontSize: '1.08rem', fontWeight: 900, color: '#FFF', marginTop: '0.3rem', fontFamily: 'monospace' }}>
+                            {ord.id}
+                          </div>
+                          <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                            Cliente: <strong style={{ color: '#FFF' }}>{ord.customerUsername || ord.robloxTargetUser || 'Cliente'}</strong>
+                          </div>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--accent-gold)' }}>
+                            {formatBs(ordBs)}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                            {ord.createdAt ? new Date(ord.createdAt).toLocaleString() : ''}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{
+                        background: 'rgba(0, 0, 0, 0.35)',
+                        borderRadius: '10px',
+                        padding: '0.75rem',
+                        marginBottom: '0.9rem',
+                        fontSize: '0.82rem',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.35rem'
+                      }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}>
+                          <span>Gift Card(s):</span>
+                          <strong style={{ color: '#FFF', textAlign: 'right' }}>
+                            {ord.items.map(i => `${i.title} (x${i.quantity})`).join(', ')}
+                          </strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}>
+                          <span>Referencia Pago Móvil:</span>
+                          <strong style={{ color: 'var(--primary)', fontFamily: 'monospace', fontSize: '0.9rem' }}>
+                            {ord.paymentReference || ord.paymentDetails?.reference || '—'}
+                          </strong>
+                        </div>
+                      </div>
+
+                      {/* DEDICATED PIN INPUT FIELD */}
+                      <div style={{ marginBottom: '0.85rem' }}>
+                        <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 800, color: '#86EFAC', marginBottom: '0.3rem' }}>
+                          PIN de la Gift Card (le aparecerá al cliente en su factura):
+                        </label>
+                        <input
+                          type="text"
+                          className="input-field"
+                          style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: '0.92rem' }}
+                          placeholder="Escribe o pega el PIN aquí (ej: XXXX-XXXX-XXXX)"
+                          value={pinVal}
+                          onChange={(e) => setOrderCodeInputs(prev => ({ ...prev, [ord.id]: e.target.value }))}
+                        />
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0.6rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleDeliverGiftCardCode(ord)}
+                          disabled={deliveringOrderId === ord.id}
+                          className="btn btn-md"
+                          style={{
+                            background: 'linear-gradient(135deg, #22C55E 0%, #16A34A 100%)',
+                            color: '#FFF',
+                            fontWeight: 800
+                          }}
+                        >
+                          <CheckCircle2 size={17} />
+                          {deliveringOrderId === ord.id ? 'Enviando...' : 'Enviar PIN al Cliente'}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleUpdateOrderStatus(ord.id, 'Cancelado')}
+                          className="btn btn-outline btn-md"
+                          style={{ borderColor: 'var(--danger)', color: 'var(--danger)' }}
+                          title="Cancelar / Rechazar orden"
+                        >
+                          <XCircle size={17} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <h4 style={{ fontSize: '1.05rem', color: '#FFF', marginBottom: '0.85rem' }}>
+            Historial Completo de Órdenes ({orders.length})
+          </h4>
 
           <div className="glass-card" style={{ padding: '1.5rem', overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.86rem' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>
-                  <th style={{ padding: '0.85rem' }}>ID Orden</th>
-                  <th style={{ padding: '0.85rem' }}>Usuario Roblox Destino</th>
-                  <th style={{ padding: '0.85rem' }}>Ítems a Entregar</th>
-                  <th style={{ padding: '0.85rem' }}>Total</th>
-                  <th style={{ padding: '0.85rem' }}>Estado Actual</th>
-                  <th style={{ padding: '0.85rem' }}>Cambiar Estado</th>
+                  <th style={{ padding: '0.85rem' }}>Factura / Cliente</th>
+                  <th style={{ padding: '0.85rem' }}>Ref. Pago Móvil</th>
+                  <th style={{ padding: '0.85rem' }}>Gift Cards</th>
+                  <th style={{ padding: '0.85rem' }}>Total (Bs)</th>
+                  <th style={{ padding: '0.85rem' }}>PIN Gift Card</th>
+                  <th style={{ padding: '0.85rem' }}>Estado</th>
                 </tr>
               </thead>
               <tbody>
-                {orders.map(ord => (
-                  <tr key={ord.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                    <td style={{ padding: '0.85rem', fontWeight: 700, fontFamily: 'monospace', color: 'var(--primary)' }}>
-                      {ord.id}
-                    </td>
-                    <td style={{ padding: '0.85rem', fontWeight: 800, color: '#FFF' }}>
-                      {ord.robloxTargetUser}
-                    </td>
-                    <td style={{ padding: '0.85rem' }}>
-                      {ord.items.map(i => `${i.title} (x${i.quantity})`).join(', ')}
-                    </td>
-                    <td style={{ padding: '0.85rem', fontWeight: 800, color: 'var(--primary)' }}>
-                      ${ord.totalAmount.toFixed(2)}
-                    </td>
-                    <td style={{ padding: '0.85rem' }}>
-                      {ord.status === 'Entregado' && <span className="badge badge-green">ENTREGADO</span>}
-                      {ord.status === 'Procesando' && <span className="badge badge-gold">PROCESANDO</span>}
-                      {ord.status === 'Pendiente' && <span className="badge badge-purple">PENDIENTE</span>}
-                      {ord.status === 'Cancelado' && <span className="badge badge-red">CANCELADO</span>}
-                    </td>
-                    <td style={{ padding: '0.85rem' }}>
-                      <select
-                        value={ord.status}
-                        onChange={(e) => handleUpdateOrderStatus(ord.id, e.target.value)}
-                        className="input-field"
-                        style={{ padding: '0.35rem 0.6rem', fontSize: '0.8rem', background: '#0F1424', width: 'auto' }}
-                      >
-                        <option value="Pendiente">Pendiente</option>
-                        <option value="Procesando">Procesando</option>
-                        <option value="Entregado">Entregado</option>
-                        <option value="Cancelado">Cancelado</option>
-                      </select>
-                    </td>
-                  </tr>
-                ))}
+                {orders.map(ord => {
+                  const rateNum = parseFloat(siteSettings.usdtRate) || 792;
+                  const ordBs = ord.totalAmountBs && ord.totalAmountBs > 0
+                    ? ord.totalAmountBs
+                    : Number(((ord.totalAmount || 0) * rateNum).toFixed(2));
+                  const codeInputVal = orderCodeInputs[ord.id] !== undefined
+                    ? orderCodeInputs[ord.id]
+                    : (ord.giftCardCodes || []).join('\n');
+
+                  return (
+                    <tr key={ord.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                      <td style={{ padding: '0.85rem' }}>
+                        <div style={{ fontWeight: 800, fontFamily: 'monospace', color: 'var(--primary)' }}>{ord.id}</div>
+                        <div style={{ fontSize: '0.78rem', color: '#FFF', fontWeight: 700 }}>
+                          {ord.customerUsername || ord.robloxTargetUser || 'Cliente'}
+                        </div>
+                        {ord.customerContact && (
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{ord.customerContact}</div>
+                        )}
+                      </td>
+                      <td style={{ padding: '0.85rem', fontFamily: 'monospace', fontWeight: 800, color: 'var(--accent-gold)' }}>
+                        {ord.paymentReference || ord.paymentDetails?.reference || '—'}
+                      </td>
+                      <td style={{ padding: '0.85rem', color: '#FFF' }}>
+                        {ord.items.map(i => `${i.title} (x${i.quantity})`).join(', ')}
+                      </td>
+                      <td style={{ padding: '0.85rem', fontWeight: 800, color: 'var(--accent-gold)', whiteSpace: 'nowrap' }}>
+                        {formatBs(ordBs)}
+                      </td>
+                      <td style={{ padding: '0.85rem', minWidth: '240px' }}>
+                        <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                          <input
+                            type="text"
+                            className="input-field"
+                            style={{ padding: '0.35rem 0.55rem', fontSize: '0.8rem', fontFamily: 'monospace' }}
+                            placeholder="Escribe o pega el PIN..."
+                            value={codeInputVal}
+                            onChange={(e) => setOrderCodeInputs(prev => ({ ...prev, [ord.id]: e.target.value }))}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleDeliverGiftCardCode(ord)}
+                            disabled={deliveringOrderId === ord.id}
+                            className="btn btn-primary btn-sm"
+                            style={{ whiteSpace: 'nowrap', padding: '0.35rem 0.65rem' }}
+                          >
+                            {deliveringOrderId === ord.id ? '...' : 'Enviar PIN'}
+                          </button>
+                        </div>
+                      </td>
+                      <td style={{ padding: '0.85rem' }}>
+                        <div style={{ marginBottom: '0.35rem' }}>
+                          {ord.status === 'Entregado' && <span className="badge badge-green">ENTREGADO</span>}
+                          {ord.status === 'Procesando' && <span className="badge badge-gold">PROCESANDO</span>}
+                          {ord.status === 'Pendiente' && <span className="badge badge-purple">PENDIENTE</span>}
+                          {ord.status === 'Cancelado' && <span className="badge badge-red">CANCELADO</span>}
+                        </div>
+                        <select
+                          value={ord.status}
+                          onChange={(e) => handleUpdateOrderStatus(ord.id, e.target.value)}
+                          className="input-field"
+                          style={{ padding: '0.28rem 0.5rem', fontSize: '0.76rem', background: '#0F1424', width: 'auto' }}
+                        >
+                          <option value="Pendiente">Pendiente</option>
+                          <option value="Procesando">Procesando</option>
+                          <option value="Entregado">Entregado</option>
+                          <option value="Cancelado">Cancelado</option>
+                        </select>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

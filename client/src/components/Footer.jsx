@@ -1,5 +1,5 @@
 import React from 'react';
-import { Gamepad2, ShieldCheck, Zap, Lock, Headphones } from 'lucide-react';
+import { ShieldCheck, Gift, Lock, Receipt } from 'lucide-react';
 
 export default function Footer() {
   return (
@@ -37,34 +37,34 @@ export default function Footer() {
               </span>
             </div>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
-              La plataforma oficial más rápida y segura para la compra de Robux en Roblox con pagos en Bolívares.
+              Tienda digital de Gift Cards de Roblox y PlayStation con precios exclusivamente en Bolívares (Pago Móvil y Transferencia Bancaria • Tasa BCV).
             </p>
           </div>
 
           {/* Guarantee 1 */}
           <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <Zap color="var(--primary)" size={24} style={{ flexShrink: 0 }} />
+            <Gift color="var(--primary)" size={24} style={{ flexShrink: 0 }} />
             <div>
-              <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#FFF', marginBottom: '0.2rem' }}>Recarga Inmediata</h4>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Acreditación en 1-5 minutos directa a tu cuenta.</p>
+              <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#FFF', marginBottom: '0.2rem' }}>Códigos Gift Card Digitales</h4>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Recibe tu código oficial canjeable sin compartir tu cuenta ni contraseña.</p>
             </div>
           </div>
 
           {/* Guarantee 2 */}
           <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <ShieldCheck color="var(--success)" size={24} style={{ flexShrink: 0 }} />
+            <Receipt color="var(--accent-gold)" size={24} style={{ flexShrink: 0 }} />
             <div>
-              <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#FFF', marginBottom: '0.2rem' }}>100% Seguro Sin Ban</h4>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Procesos legítimos verificados por el Administrador.</p>
+              <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#FFF', marginBottom: '0.2rem' }}>Factura Digital Inmediata</h4>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Cada compra genera su factura con monto exacto en Bs y entrega del código.</p>
             </div>
           </div>
 
           {/* Guarantee 3 */}
           <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <Headphones color="var(--primary)" size={24} style={{ flexShrink: 0 }} />
+            <ShieldCheck color="var(--success)" size={24} style={{ flexShrink: 0 }} />
             <div>
-              <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#FFF', marginBottom: '0.2rem' }}>Atención por WhatsApp</h4>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Atención directa al cliente para concretar tu recarga.</p>
+              <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#FFF', marginBottom: '0.2rem' }}>Pago Móvil Seguro</h4>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Paga directo desde el carrito sin recargas previas ni billeteras.</p>
             </div>
           </div>
         </div>

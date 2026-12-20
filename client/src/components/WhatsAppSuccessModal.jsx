@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, MessageSquare, CheckCircle2 } from 'lucide-react';
 import { apiService } from '../services/api';
+import { formatBs } from '../utils/formatBs';
 
 export default function WhatsAppSuccessModal({ orderData, onClose }) {
   const [supportPhone, setSupportPhone] = useState('584141234567');
@@ -35,23 +36,23 @@ export default function WhatsAppSuccessModal({ orderData, onClose }) {
   const rawTotalBs = orderData.totalAmountBs && orderData.totalAmountBs > 0
     ? Number(orderData.totalAmountBs)
     : Number((totalAmountUsd * usdtRate).toFixed(2));
-  const totalAmountBs = rawTotalBs.toLocaleString('es-VE', {
-    minimumFractionDigits: Number.isInteger(rawTotalBs) ? 0 : 2,
-    maximumFractionDigits: 2
-  });
+  const totalAmountBs = formatBs(rawTotalBs);
   const itemsText = orderData.items ? orderData.items.map(i => `${i.title} (x${i.quantity})`).join(', ') : 'Recarga de Saldo';
   const hasPlayStation = orderData.items?.some(i => i.category?.toLowerCase() === 'playstation');
   const hasRoblox = orderData.items?.some(i => i.category?.toLowerCase() !== 'playstation');
   const accountFieldLabel = hasPlayStation && !hasRoblox ? 'Cuenta PlayStation' : 'Cuenta / Usuario';
+  const deliveryNote = hasPlayStation && !hasRoblox
+    ? 'directo a mi cuenta PlayStation'
+    : 'mediante Plus directo a mi cuenta';
 
-  // Construct pre-filled WhatsApp Message
+  // Construct pre-filled WhatsApp Message (Bs only)
   const waText = encodeURIComponent(
     `¡Hola Administrador de ROBUX SHOP! 👋\n` +
     `Acabo de realizar la recarga de mi orden *${orderId}*.\n\n` +
     `🎮 *${accountFieldLabel}*: ${robloxUser}\n` +
     `⚡ *Paquete*: ${itemsText}\n` +
-    `💵 *Monto Total*: Bs. ${totalAmountBs}\n\n` +
-    `Quedo atento en esta línea de WhatsApp para recibir mi recarga. ¡Muchas gracias!`
+    `💵 *Monto Total*: ${totalAmountBs}\n\n` +
+    `Quedo atento en esta línea de WhatsApp para recibir mi pedido ${deliveryNote}. ¡Muchas gracias!`
   );
 
   const whatsappUrl = `https://wa.me/${supportPhone}?text=${waText}`;
@@ -117,7 +118,7 @@ export default function WhatsAppSuccessModal({ orderData, onClose }) {
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.4rem', color: 'var(--text-muted)' }}>
             <span>Monto Total:</span>
-            <strong style={{ color: 'var(--accent-gold)' }}>Bs. {totalAmountBs}</strong>
+            <strong data-price={rawTotalBs} style={{ color: 'var(--accent-gold)' }}>{totalAmountBs}</strong>
           </div>
           <div style={{ color: 'var(--text-muted)' }}>
             <span>Ítems:</span> <span style={{ color: '#FFF' }}>{itemsText}</span>
@@ -129,6 +130,7 @@ export default function WhatsAppSuccessModal({ orderData, onClose }) {
           href={whatsappUrl}
           target="_blank"
           rel="noopener noreferrer"
+          data-price={rawTotalBs}
           className="btn btn-lg"
           style={{
             width: '100%',

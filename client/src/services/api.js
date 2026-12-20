@@ -108,7 +108,16 @@ export const apiService = {
 
   async getUserOrders() {
     const res = await fetch(`${API_BASE_URL}/orders`, {
-      headers: getHeaders()
+      headers: getHeaders(),
+      cache: 'no-store'
+    });
+    return handleResponse(res);
+  },
+
+  async getOrderById(id) {
+    const res = await fetch(`${API_BASE_URL}/orders/${id}`, {
+      headers: getHeaders(),
+      cache: 'no-store'
     });
     return handleResponse(res);
   },
@@ -187,11 +196,11 @@ export const apiService = {
     return handleResponse(res);
   },
 
-  async updateOrderStatus(id, status) {
+  async updateOrderStatus(id, status, extra = {}) {
     const res = await fetch(`${API_BASE_URL}/admin/orders/${id}/status`, {
       method: 'PUT',
       headers: getHeaders(),
-      body: JSON.stringify({ status })
+      body: JSON.stringify({ status, ...extra })
     });
     return handleResponse(res);
   },

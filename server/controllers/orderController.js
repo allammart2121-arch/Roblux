@@ -3,7 +3,7 @@ const db = require('../models/db');
 
 exports.createOrder = async (req, res, next) => {
   try {
-    const { items, paymentMethod, robloxTargetUser } = req.body;
+    const { items, paymentMethod = 'pago_movil', paymentReference, paymentDetails } = req.body;
     const userId = req.user.id;
 
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -15,45 +15,35 @@ exports.createOrder = async (req, res, next) => {
       return res.status(404).json({ success: false, error: 'Usuario no encontrado.' });
     }
 
+    const cleanReference = String(paymentReference || paymentDetails?.reference || '').trim();
+    if (!cleanReference) {
+      return res.status(400).json({
+        success: false,
+        error: 'Ingresa el número de referencia de tu Pago Móvil para confirmar el pedido.'
+      });
+    }
+
     let calculatedTotal = 0;
     let calculatedTotalBs = 0;
     const orderItems = [];
     const settings = db.getSettings();
     const currentRate = parseFloat(settings.usdtRate) || 792;
 
-    // Verify inventory stock & compute total
+    // Verify inventory stock & compute exact Bs total
     for (const item of items) {
-      let product = db.getProductById(item.productId);
-      if (!product && item.productId && item.productId.startsWith('robux-custom-')) {
-        const robuxAmt = parseInt(item.productId.replace('robux-custom-', ''), 10) || 50;
-        const unitPrice = typeof settings.robuxUnitPrice === 'number' ? settings.robuxUnitPrice : 0.01;
-        const extraFee = typeof settings.robuxExtraFee === 'number' ? settings.robuxExtraFee : 0.60;
-        const customPrice = Number(((robuxAmt * unitPrice) + extraFee).toFixed(2));
-        product = {
-          id: item.productId,
-          title: item.title || `${robuxAmt} Robux`,
-          category: 'Robux',
-          subcategory: 'Robux',
-          price: customPrice,
-          priceBs: 0,
-          stock: 99999,
-          imageUrl: item.imageUrl || '',
-          deliveryTime: 'Instantánea (1-5 min)'
-        };
-      }
-
+      const product = db.getProductById(item.productId);
       if (!product) {
-        return res.status(404).json({ 
-          success: false, 
-          error: `El producto ID "${item.productId}" ya no existe en el catálogo.` 
+        return res.status(404).json({
+          success: false,
+          error: `El producto ID "${item.productId}" ya no existe en el catálogo.`
         });
       }
 
-      const qty = parseInt(item.quantity, 10) || 1;
+      const qty = Math.max(1, parseInt(item.quantity, 10) || 1);
       if (product.stock < qty) {
-        return res.status(400).json({ 
-          success: false, 
-          error: `Stock insuficiente para "${product.title}". Stock disponible: ${product.stock}` 
+        return res.status(400).json({
+          success: false,
+          error: `Stock insuficiente para "${product.title}". Stock disponible: ${product.stock}`
         });
       }
 
@@ -70,31 +60,20 @@ exports.createOrder = async (req, res, next) => {
         productId: product.id,
         title: product.title,
         category: product.category,
+        robuxAmount: product.robuxAmount || 0,
+        usdValue: product.usdValue || 0,
         price: Number(unitUsd.toFixed(2)),
         priceBs: Number(unitBs.toFixed(2)),
         quantity: qty,
         itemTotal: Number(itemTotal.toFixed(2)),
         itemTotalBs: Number(itemTotalBs.toFixed(2)),
         imageUrl: product.imageUrl,
-        deliveryTime: product.deliveryTime
+        deliveryTime: product.deliveryTime || 'Código Digital Gift Card'
       });
     }
 
     calculatedTotal = Number(calculatedTotal.toFixed(2));
     calculatedTotalBs = Number(calculatedTotalBs.toFixed(2));
-
-    // Handle Payment Method
-    if (paymentMethod === 'wallet') {
-      if (currentUser.walletBalance < calculatedTotal) {
-        return res.status(400).json({
-          success: false,
-          error: `Saldo en Billetera insuficiente. Tu saldo actual es $${currentUser.walletBalance.toFixed(2)}, pero el total a pagar es $${calculatedTotal.toFixed(2)}.`
-        });
-      }
-
-      // Deduct balance
-      db.updateUserBalance(userId, -calculatedTotal);
-    }
 
     // Deduct inventory stock for each item
     for (const orderItem of orderItems) {
@@ -106,39 +85,50 @@ exports.createOrder = async (req, res, next) => {
     const order = {
       id: orderId,
       userId,
+      customerUsername: currentUser.username,
+      customerContact: currentUser.whatsapp || currentUser.email || currentUser.username,
       items: orderItems,
       totalAmount: calculatedTotal,
       totalAmountBs: calculatedTotalBs,
-      paymentMethod,
-      robloxTargetUser: robloxTargetUser || currentUser.robloxUsername || currentUser.username,
-      status: 'Entregado',
+      paymentMethod: paymentMethod || 'pago_movil',
+      paymentReference: cleanReference,
+      paymentDetails: {
+        bank: settings.pagoMovilBank || 'MERCANTIL ( 0105)',
+        phone: settings.pagoMovilPhone || '04128952564',
+        id: settings.pagoMovilId || '36145039',
+        reference: cleanReference
+      },
+      giftCardCodes: [],
+      status: 'Pendiente',
       createdAt: new Date().toISOString()
     };
 
     db.createOrder(order);
 
-    // Record purchase transaction
+    // Record order transaction for admin audit
     const tx = {
       id: uuidv4(),
       userId,
       type: 'purchase',
       amount: calculatedTotal,
-      paymentMethod,
-      status: 'approved',
+      amountBs: calculatedTotalBs,
+      paymentMethod: 'pago_movil',
+      paymentDetails: {
+        reference: cleanReference,
+        orderId
+      },
+      status: 'pending',
       referenceCode: orderId,
-      notes: `Compra de ${orderItems.length} producto(s) en tienda`,
+      notes: `Compra Gift Card por Pago Móvil (Ref: ${cleanReference})`,
       createdAt: new Date().toISOString()
     };
 
     db.createTransaction(tx);
 
-    const updatedUser = db.findUserById(userId);
-
     return res.status(201).json({
       success: true,
-      message: '¡Compra completada con éxito! Tus ítems / Robux están en proceso de acreditación.',
-      order,
-      newBalance: updatedUser.walletBalance
+      message: '¡Pago Móvil registrado! Tu factura fue generada y el código Gift Card aparecerá aquí al verificarse el pago.',
+      order
     });
 
   } catch (error) {

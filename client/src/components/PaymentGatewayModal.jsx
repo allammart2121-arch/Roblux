@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ShieldCheck, CheckCircle2, XCircle, Loader2, Lock, ArrowRight, Wallet, MessageSquare } from 'lucide-react';
 import { apiService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { formatBs } from '../utils/formatBs';
 
 export default function PaymentGatewayModal({ paymentData, onClose, onPaymentApproved }) {
   const { refreshBalance, showToast } = useAuth();
@@ -10,14 +11,21 @@ export default function PaymentGatewayModal({ paymentData, onClose, onPaymentApp
   const [transaction, setTransaction] = useState(null);
   const [status, setStatus] = useState('pending'); // 'pending' | 'approved' | 'rejected'
   const [errorMessage, setErrorMessage] = useState('');
-  const [supportPhone, setSupportPhone] = useState('584141234567');
+  const [supportPhone, setSupportPhone] = useState('584128952564');
+  const [rate, setRate] = useState(() => parseFloat(localStorage.getItem('cached_usdt_rate') || '792') || 792);
 
   useEffect(() => {
     apiService.getSettings()
       .then(res => {
-        if (res.success && res.settings && res.settings.supportPhone) {
-          const cleaned = res.settings.supportPhone.replace(/[^0-9]/g, '');
-          if (cleaned) setSupportPhone(cleaned);
+        if (res.success && res.settings) {
+          if (res.settings.supportPhone) {
+            const cleaned = res.settings.supportPhone.replace(/[^0-9]/g, '');
+            if (cleaned) setSupportPhone(cleaned);
+          }
+          if (res.settings.usdtRate) {
+            const r = parseFloat(res.settings.usdtRate);
+            if (!isNaN(r) && r > 0) setRate(r);
+          }
         }
       })
       .catch(err => console.error('Error fetching support phone:', err));
@@ -80,12 +88,17 @@ export default function PaymentGatewayModal({ paymentData, onClose, onPaymentApp
 
   if (!paymentData) return null;
 
+  const amountBsNum = paymentData.amountBs && parseFloat(paymentData.amountBs) > 0
+    ? parseFloat(paymentData.amountBs)
+    : Number(((parseFloat(paymentData.amount) || 0) * rate).toFixed(2));
+  const amountBsFormatted = formatBs(amountBsNum);
+
   const waText = encodeURIComponent(
     `¡Hola Administrador! 👋\n` +
     `Acabo de realizar una recarga de saldo/compra aprobada.\n` +
     `📌 *Referencia*: ${transaction?.referenceCode || 'REF'}\n` +
-    `💵 *Monto*: $${paymentData.amount.toFixed(2)} USD\n` +
-    `Quedo atento para coordinar la recarga de Robux en mi cuenta de Roblox.`
+    `💵 *Monto*: ${amountBsFormatted}\n` +
+    `Quedo atento para coordinar la entrega mediante Plus en mi cuenta.`
   );
   const whatsappUrl = `https://wa.me/${supportPhone}?text=${waText}`;
 
@@ -125,7 +138,7 @@ export default function PaymentGatewayModal({ paymentData, onClose, onPaymentApp
             </div>
 
             <h2 style={{ fontSize: '1.3rem', fontWeight: 800, color: '#FFF', marginBottom: '0.5rem' }}>
-              Procesando Transacción de ${paymentData.amount.toFixed(2)}
+              Procesando Transacción de {amountBsFormatted}
             </h2>
             
             <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '1.5rem' }}>
@@ -211,7 +224,7 @@ export default function PaymentGatewayModal({ paymentData, onClose, onPaymentApp
             </h2>
 
             <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
-              Se han acreditado exitosamente <strong style={{ color: 'var(--primary)' }}>${paymentData.amount.toFixed(2)} USD</strong> a tu billetera virtual.
+              Se han acreditado exitosamente <strong style={{ color: 'var(--primary)' }}>{amountBsFormatted}</strong> a tu billetera virtual.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>

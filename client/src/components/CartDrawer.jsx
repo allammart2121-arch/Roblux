@@ -1,87 +1,94 @@
 import React, { useState, useEffect } from 'react';
-import { X, Trash2, Plus, Minus, ShoppingBag, Wallet, ArrowRight } from 'lucide-react';
+import { X, Trash2, Plus, Minus, ShoppingBag, Smartphone, ArrowRight, Copy, Check } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { apiService } from '../services/api';
+import { formatBs, getProductPriceBs } from '../utils/formatBs';
 
 export default function CartDrawer({ onOrderCreated }) {
-  const { cartItems, isCartOpen, setIsCartOpen, removeFromCart, updateQuantity, clearCart, syncCartWithSettings, totalAmount } = useCart();
-  const { user, setAuthModal, setWalletModalOpen, refreshBalance, showToast } = useAuth();
+  const { cartItems, isCartOpen, setIsCartOpen, removeFromCart, updateQuantity, clearCart } = useCart();
+  const { user, setAuthModal, showToast } = useAuth();
 
-  const [paymentMethod] = useState('wallet'); // Solo saldo - pago móvil es para recargar saldo, no para pagar Robux
-  const [robloxUsername, setRobloxUsername] = useState(user?.robloxUsername || '');
+  const [paymentReference, setPaymentReference] = useState('');
   const [loading, setLoading] = useState(false);
-  const [usdtRate, setUsdtRate] = useState(() => {
-    const cached = localStorage.getItem('cached_usdt_rate');
-    return cached ? parseFloat(cached) : 792;
-  });
+  const [copiedField, setCopiedField] = useState(null);
+  const [settings, setSettings] = useState(() => ({
+    usdtRate: parseFloat(localStorage.getItem('cached_usdt_rate') || '792') || 792,
+    pagoMovilBank: 'MERCANTIL ( 0105)',
+    pagoMovilPhone: '04128952564',
+    pagoMovilId: '36145039'
+  }));
 
   useEffect(() => {
     if (isCartOpen) {
       apiService.getSettings()
         .then(res => {
           if (res.success && res.settings) {
+            setSettings(prev => ({
+              ...prev,
+              ...res.settings,
+              usdtRate: parseFloat(res.settings.usdtRate) || prev.usdtRate
+            }));
             if (res.settings.usdtRate) {
-              const r = parseFloat(res.settings.usdtRate);
-              setUsdtRate(r);
-              localStorage.setItem('cached_usdt_rate', String(r));
-            }
-            if (syncCartWithSettings) {
-              syncCartWithSettings(res.settings);
+              localStorage.setItem('cached_usdt_rate', String(res.settings.usdtRate));
             }
           }
         })
         .catch(err => console.error('Error fetching settings for cart:', err));
     }
-  }, [isCartOpen, syncCartWithSettings]);
+  }, [isCartOpen]);
 
   if (!isCartOpen) return null;
 
-  const userBalanceUsd = parseFloat(user?.walletBalance || 0);
-  const userBalanceBsNum = userBalanceUsd * usdtRate;
-  const userBalanceBs = userBalanceBsNum.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const rateNum = parseFloat(settings.usdtRate) || 792;
+  const totalInBsNum = cartItems.reduce(
+    (sum, item) => sum + getProductPriceBs(item.product, rateNum) * item.quantity,
+    0
+  );
+  const totalInBs = formatBs(totalInBsNum);
 
-  const getItemUnitBs = (product) => {
-    const fixedBs = parseFloat(product?.priceBs);
-    if (!isNaN(fixedBs) && fixedBs > 0) return fixedBs;
-    return (parseFloat(product?.price) || 0) * usdtRate;
+  const copyToClipboard = (text, fieldName) => {
+    const onCopied = () => {
+      setCopiedField(fieldName);
+      showToast(fieldName === 'all' ? '¡Datos de Pago Móvil copiados!' : `¡${fieldName} copiado!`);
+      setTimeout(() => setCopiedField(null), 2200);
+    };
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(onCopied).catch(() => {});
+    } else {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        onCopied();
+      } catch {
+        showToast('No se pudo copiar automáticamente.', 'error');
+      }
+    }
   };
 
-  const totalInBsNum = cartItems.reduce((sum, item) => sum + getItemUnitBs(item.product) * item.quantity, 0);
-  const totalInBs = totalInBsNum.toLocaleString('es-VE', {
-    minimumFractionDigits: Number.isInteger(totalInBsNum) ? 0 : 2,
-    maximumFractionDigits: 2
-  });
-  const totalRequiredUsd = Number((totalInBsNum / (usdtRate || 792)).toFixed(2));
-  const isInsufficientWallet = paymentMethod === 'wallet' && userBalanceUsd < totalRequiredUsd;
+  const handleCopyAllPayment = () => {
+    const text =
+      `DATOS PAGO MÓVIL ROBUX SHOP:\n` +
+      `Banco: ${settings.pagoMovilBank}\n` +
+      `Teléfono: ${settings.pagoMovilPhone}\n` +
+      `Cédula / RIF: ${settings.pagoMovilId}\n` +
+      `Monto Exacto: ${totalInBs}`;
+    copyToClipboard(text, 'all');
+  };
 
-  const hasPlayStation = cartItems.some(i => i.product?.category?.toLowerCase() === 'playstation');
-  const hasRoblox = cartItems.some(i => i.product?.category?.toLowerCase() !== 'playstation');
-  const targetAccountLabel = hasPlayStation && hasRoblox
-    ? 'Usuario de Roblox / Cuenta PlayStation (PSN):'
-    : hasPlayStation
-      ? 'Cuenta o Correo PlayStation (PSN):'
-      : 'Usuario de Roblox para la Recarga:';
-  const targetAccountPlaceholder = hasPlayStation && hasRoblox
-    ? 'Ej: MiUserRoblox / correo@psn.com'
-    : hasPlayStation
-      ? 'Ej: Tu ID PSN o correo de PlayStation'
-      : 'Ej: RobloxPlayer2026';
+  const handleCheckout = async (e) => {
+    if (e) e.preventDefault();
 
-  const handleCheckout = async () => {
     if (!user) {
-      showToast('Inicia sesión para poder procesar tu orden.', 'error');
+      showToast('Inicia sesión para poder confirmar tu compra y ver tu factura.', 'error');
       setAuthModal('login');
-      return;
-    }
-
-    if (!robloxUsername.trim()) {
-      showToast(
-        hasPlayStation && !hasRoblox
-          ? 'Por favor ingresa tu cuenta o correo de PlayStation.'
-          : 'Por favor ingresa tu Nombre de Usuario de destino.',
-        'error'
-      );
       return;
     }
 
@@ -90,8 +97,8 @@ export default function CartDrawer({ onOrderCreated }) {
       return;
     }
 
-    if (paymentMethod === 'wallet' && isInsufficientWallet) {
-      showToast('Saldo insuficiente en tu cuenta. Por favor recarga saldo.', 'error');
+    if (!paymentReference.trim()) {
+      showToast('Ingresa el número de referencia de tu Pago Móvil.', 'error');
       return;
     }
 
@@ -102,24 +109,24 @@ export default function CartDrawer({ onOrderCreated }) {
           productId: item.product.id,
           quantity: item.quantity
         })),
-        paymentMethod: paymentMethod === 'wallet' ? 'wallet' : 'pago_movil',
-        robloxTargetUser: robloxUsername.trim()
+        paymentMethod: 'pago_movil',
+        paymentReference: paymentReference.trim()
       };
 
       const res = await apiService.checkout(orderPayload);
       if (res.success) {
-        showToast(res.message || '¡Orden procesada con éxito!');
+        showToast(res.message || '¡Pago Móvil registrado! Factura generada.');
         const createdOrder = res.order;
+        setPaymentReference('');
         clearCart();
         setIsCartOpen(false);
-        refreshBalance();
-        
+
         if (onOrderCreated) {
           onOrderCreated(createdOrder);
         }
       }
     } catch (err) {
-      showToast(err.message || 'Error al procesar el pago.', 'error');
+      showToast(err.message || 'Error al registrar el pago.', 'error');
     } finally {
       setLoading(false);
     }
@@ -135,31 +142,35 @@ export default function CartDrawer({ onOrderCreated }) {
       display: 'flex',
       justifyContent: 'flex-end'
     }}>
-      <div style={{
-        width: '100%',
-        maxWidth: '460px',
-        height: '100%',
-        background: '#0B0E17',
-        borderLeft: '1px solid var(--border-color)',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: '-10px 0 30px rgba(0,0,0,0.8)',
-        animation: 'slideLeft 0.3s ease-out'
-      }}>
+      <div
+        className="cart-drawer"
+        style={{
+          width: '100%',
+          maxWidth: '460px',
+          height: '100%',
+          background: '#0B0E17',
+          borderLeft: '1px solid var(--border-color)',
+          display: 'flex',
+          flexDirection: 'column',
+          boxShadow: '-10px 0 30px rgba(0,0,0,0.8)',
+          animation: 'slideLeft 0.3s ease-out'
+        }}
+      >
         {/* Drawer Header */}
         <div style={{
-          padding: '1.25rem 1.5rem',
+          padding: '1.15rem 1.35rem',
           borderBottom: '1px solid var(--border-color)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          background: 'var(--bg-surface)'
+          background: 'rgba(15, 23, 42, 0.7)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <ShoppingBag color="var(--primary)" size={22} />
-            <h2 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#FFF' }}>Carrito de Compras</h2>
+            <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#FFF', margin: 0 }}>Carrito de Compras</h2>
           </div>
           <button
+            type="button"
             onClick={() => setIsCartOpen(false)}
             className="btn btn-outline btn-sm"
             style={{ borderRadius: '50%', width: '36px', height: '36px', padding: 0 }}
@@ -168,143 +179,107 @@ export default function CartDrawer({ onOrderCreated }) {
           </button>
         </div>
 
-        {/* Drawer Body - Items List EXCLUSIVELY IN BS */}
-        <div style={{ flexGrow: 1, overflowY: 'auto', padding: '1.25rem' }}>
+        {/* Drawer Body - Gift Cards List + Pago Móvil Checkout */}
+        <div style={{ flexGrow: 1, overflowY: 'auto', padding: '1.15rem' }}>
           {cartItems.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '4rem 1rem', color: 'var(--text-muted)' }}>
               <ShoppingBag size={48} color="var(--text-dim)" style={{ marginBottom: '1rem' }} />
               <h3 style={{ fontSize: '1.1rem', color: '#FFF', marginBottom: '0.5rem' }}>Tu carrito está vacío</h3>
-              <p style={{ fontSize: '0.85rem' }}>Añade Robux o ítems legendarios para comenzar.</p>
+              <p style={{ fontSize: '0.85rem' }}>Añade Gift Cards de Roblox o PlayStation para comenzar.</p>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
               {cartItems.map(item => {
                 const isPsItem = item.product?.category?.toLowerCase() === 'playstation';
-                const itemTotalBsNum = getItemUnitBs(item.product) * item.quantity;
-                const itemTotalBs = itemTotalBsNum.toLocaleString('es-VE', {
-                  minimumFractionDigits: Number.isInteger(itemTotalBsNum) ? 0 : 2,
-                  maximumFractionDigits: 2
-                });
+                const itemTotalBsNum = getProductPriceBs(item.product, rateNum) * item.quantity;
+                const itemTotalBs = formatBs(itemTotalBsNum);
                 return (
-                  <div 
+                  <div
                     key={item.product.id}
+                    data-price={itemTotalBsNum}
                     style={{
                       background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%)',
                       border: isPsItem ? '1px solid rgba(59, 130, 246, 0.25)' : '1px solid rgba(255, 255, 255, 0.08)',
-                      borderRadius: '16px',
-                      padding: '0.9rem',
+                      borderRadius: '14px',
+                      padding: '0.8rem',
                       display: 'flex',
-                      gap: '0.85rem',
+                      gap: '0.75rem',
                       alignItems: 'center',
-                      boxShadow: '0 4px 15px rgba(0, 0, 0, 0.25)',
-                      position: 'relative'
+                      boxShadow: '0 4px 15px rgba(0, 0, 0, 0.25)'
                     }}
                   >
-                    {/* Left: Product Badge / Icon */}
                     <div style={{
-                      width: '48px',
-                      height: '48px',
-                      borderRadius: '14px',
+                      width: '44px',
+                      height: '44px',
+                      borderRadius: '12px',
                       background: isPsItem
                         ? 'linear-gradient(135deg, #003087 0%, #0070D1 100%)'
                         : 'linear-gradient(135deg, rgba(80, 118, 141, 0.25) 0%, rgba(56, 189, 248, 0.2) 100%)',
                       border: isPsItem
                         ? '1px solid rgba(147, 197, 253, 0.5)'
                         : '1px solid rgba(56, 189, 248, 0.35)',
-                      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.3)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      flexShrink: 0,
-                      overflow: 'hidden',
-                      position: 'relative'
+                      flexShrink: 0
                     }}>
-                      {item.product.imageUrl && !item.product.imageUrl.includes('unsplash') ? (
-                        <img
-                          src={item.product.imageUrl}
-                          alt=""
-                          style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                            if (e.currentTarget.nextElementSibling) {
-                              e.currentTarget.nextElementSibling.style.display = 'flex';
-                            }
-                          }}
-                        />
-                      ) : null}
-                      <div style={{
-                        display: (item.product.imageUrl && !item.product.imageUrl.includes('unsplash')) ? 'none' : 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: '100%',
-                        height: '100%'
-                      }}>
-                        <span style={{ fontSize: '1rem', fontWeight: 900, color: isPsItem ? '#FFF' : 'var(--primary)', letterSpacing: '-0.5px' }}>
-                          {isPsItem ? 'PS' : 'R$'}
-                        </span>
-                      </div>
+                      <span style={{ fontSize: '0.84rem', fontWeight: 900, color: isPsItem ? '#FFF' : 'var(--primary)' }}>
+                        {isPsItem ? 'PS' : 'GC'}
+                      </span>
                     </div>
 
-                    {/* Middle: Title & Price */}
                     <div style={{ flexGrow: 1, minWidth: 0 }}>
                       <div style={{
-                        fontSize: '0.9rem',
+                        fontSize: '0.88rem',
                         fontWeight: 800,
                         color: '#FFF',
-                        marginBottom: '0.2rem',
+                        marginBottom: '0.18rem',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis'
                       }}>
                         {item.product.title}
                       </div>
-                      <div style={{ fontSize: '0.98rem', color: 'var(--accent-gold)', fontWeight: 800 }}>
-                        Bs. {itemTotalBs}
+                      <div style={{ fontSize: '0.94rem', color: 'var(--accent-gold)', fontWeight: 800 }}>
+                        {itemTotalBs}
                       </div>
                     </div>
 
-                    {/* Right: Quantity Stepper & Trash */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
                       <div style={{
                         display: 'flex',
                         alignItems: 'center',
                         background: 'rgba(15, 23, 42, 0.85)',
                         border: '1px solid rgba(255, 255, 255, 0.1)',
-                        borderRadius: '12px',
-                        padding: '3px',
-                        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.3)'
+                        borderRadius: '10px',
+                        padding: '2px'
                       }}>
                         <button
                           type="button"
                           onClick={() => updateQuantity(item.product.id, item.quantity - 1)}
                           style={{
-                            width: '28px',
-                            height: '28px',
-                            borderRadius: '8px',
+                            width: '26px',
+                            height: '26px',
+                            borderRadius: '7px',
                             border: 'none',
                             background: 'rgba(255, 255, 255, 0.06)',
                             color: '#FFF',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease'
+                            cursor: 'pointer'
                           }}
-                          onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(0, 242, 254, 0.2)'; e.currentTarget.style.color = 'var(--primary)'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)'; e.currentTarget.style.color = '#FFF'; }}
                           title="Restar 1"
                         >
-                          <Minus size={13} strokeWidth={2.5} />
+                          <Minus size={12} strokeWidth={2.5} />
                         </button>
 
                         <span style={{
-                          fontSize: '0.88rem',
+                          fontSize: '0.84rem',
                           fontWeight: 800,
                           color: '#FFF',
-                          minWidth: '26px',
-                          textAlign: 'center',
-                          userSelect: 'none'
+                          minWidth: '24px',
+                          textAlign: 'center'
                         }}>
                           {item.quantity}
                         </span>
@@ -313,23 +288,20 @@ export default function CartDrawer({ onOrderCreated }) {
                           type="button"
                           onClick={() => updateQuantity(item.product.id, item.quantity + 1)}
                           style={{
-                            width: '28px',
-                            height: '28px',
-                            borderRadius: '8px',
+                            width: '26px',
+                            height: '26px',
+                            borderRadius: '7px',
                             border: 'none',
                             background: 'rgba(255, 255, 255, 0.06)',
                             color: '#FFF',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease'
+                            cursor: 'pointer'
                           }}
-                          onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(0, 242, 254, 0.2)'; e.currentTarget.style.color = 'var(--primary)'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.06)'; e.currentTarget.style.color = '#FFF'; }}
                           title="Sumar 1"
                         >
-                          <Plus size={13} strokeWidth={2.5} />
+                          <Plus size={12} strokeWidth={2.5} />
                         </button>
                       </div>
 
@@ -337,9 +309,9 @@ export default function CartDrawer({ onOrderCreated }) {
                         type="button"
                         onClick={() => removeFromCart(item.product.id)}
                         style={{
-                          width: '34px',
-                          height: '34px',
-                          borderRadius: '10px',
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '9px',
                           border: '1px solid rgba(239, 68, 68, 0.3)',
                           background: 'rgba(239, 68, 68, 0.12)',
                           color: '#FF6B6B',
@@ -347,121 +319,153 @@ export default function CartDrawer({ onOrderCreated }) {
                           alignItems: 'center',
                           justifyContent: 'center',
                           cursor: 'pointer',
-                          transition: 'all 0.2s ease',
                           flexShrink: 0
                         }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.25)'; e.currentTarget.style.borderColor = 'var(--danger)'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.12)'; e.currentTarget.style.borderColor = 'rgba(239, 68, 68, 0.3)'; }}
                         title="Eliminar producto"
                       >
-                        <Trash2 size={16} />
+                        <Trash2 size={15} />
                       </button>
                     </div>
                   </div>
                 );
               })}
+
+              {/* DIRECT PAGO MOVIL DETAILS BOX */}
+              <div style={{
+                marginTop: '0.35rem',
+                background: 'rgba(56, 189, 248, 0.06)',
+                border: '1px solid rgba(56, 189, 248, 0.28)',
+                borderRadius: '14px',
+                padding: '0.95rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.5rem',
+                fontSize: '0.82rem'
+              }}>
+                <div style={{ color: 'var(--primary)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <Smartphone size={17} /> Paga directo por Pago Móvil (Tasa BCV)
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-muted)' }}>
+                  <span>Banco: <strong style={{ color: '#FFF' }}>{settings.pagoMovilBank}</strong></span>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(settings.pagoMovilBank, 'Banco')}
+                    className="btn btn-outline btn-sm"
+                    style={{ padding: '0.15rem 0.4rem', height: '22px', fontSize: '0.7rem' }}
+                  >
+                    {copiedField === 'Banco' ? <Check size={12} color="var(--success)" /> : <Copy size={12} />}
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-muted)' }}>
+                  <span>Teléfono: <strong style={{ color: '#FFF' }}>{settings.pagoMovilPhone}</strong></span>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(String(settings.pagoMovilPhone).replace(/[^0-9]/g, ''), 'Teléfono')}
+                    className="btn btn-outline btn-sm"
+                    style={{ padding: '0.15rem 0.4rem', height: '22px', fontSize: '0.7rem' }}
+                  >
+                    {copiedField === 'Teléfono' ? <Check size={12} color="var(--success)" /> : <Copy size={12} />}
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-muted)' }}>
+                  <span>Cédula / RIF: <strong style={{ color: '#FFF' }}>{settings.pagoMovilId}</strong></span>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(String(settings.pagoMovilId).replace(/[^0-9A-Za-z]/g, ''), 'Cédula')}
+                    className="btn btn-outline btn-sm"
+                    style={{ padding: '0.15rem 0.4rem', height: '22px', fontSize: '0.7rem' }}
+                  >
+                    {copiedField === 'Cédula' ? <Check size={12} color="var(--success)" /> : <Copy size={12} />}
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--accent-gold)', fontWeight: 800 }}>
+                  <span>Monto Exacto: <strong style={{ color: '#FFF' }}>{totalInBs}</strong></span>
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(String(totalInBsNum), 'Monto')}
+                    className="btn btn-outline btn-sm"
+                    style={{ padding: '0.15rem 0.4rem', height: '22px', fontSize: '0.7rem' }}
+                  >
+                    {copiedField === 'Monto' ? <Check size={12} color="var(--success)" /> : <Copy size={12} />}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCopyAllPayment}
+                  className="btn btn-sm"
+                  style={{
+                    width: '100%',
+                    marginTop: '0.2rem',
+                    background: copiedField === 'all' ? 'rgba(34, 197, 94, 0.2)' : 'rgba(56, 189, 248, 0.15)',
+                    border: copiedField === 'all' ? '1px solid var(--success)' : '1px solid var(--primary)',
+                    color: copiedField === 'all' ? 'var(--success)' : 'var(--primary)',
+                    fontWeight: 700
+                  }}
+                >
+                  {copiedField === 'all' ? <Check size={15} /> : <Copy size={15} />}
+                  {copiedField === 'all' ? '¡Datos Copiados!' : 'Copiar Datos de Pago Móvil'}
+                </button>
+              </div>
             </div>
           )}
         </div>
 
-        {/* Drawer Footer & Checkout Controls */}
+        {/* Drawer Footer - Reference Input & Confirm Pago Móvil */}
         {cartItems.length > 0 && (
-          <div style={{
-            padding: '1.25rem',
-            borderTop: '1px solid var(--border-color)',
-            background: 'var(--bg-surface)'
-          }}>
-            {/* Target Account Input */}
-            <div style={{ marginBottom: '1rem' }}>
-              <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.35rem' }}>
-                {targetAccountLabel}
+          <form
+            onSubmit={handleCheckout}
+            style={{
+              padding: '1.1rem 1.25rem',
+              borderTop: '1px solid var(--border-color)',
+              background: 'rgba(15, 23, 42, 0.85)'
+            }}
+          >
+            <div style={{ marginBottom: '0.85rem' }}>
+              <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.3rem', fontWeight: 600 }}>
+                Número de Referencia del Pago Móvil:
               </label>
               <input
                 type="text"
                 className="input-field"
-                placeholder={targetAccountPlaceholder}
-                value={robloxUsername}
-                onChange={(e) => setRobloxUsername(e.target.value)}
+                placeholder="Ej: 849204"
+                value={paymentReference}
+                onChange={(e) => setPaymentReference(e.target.value)}
+                required
               />
             </div>
 
-            {/* Saldo disponible */}
-            <div style={{
-              marginBottom: '1rem',
-              background: 'rgba(56, 189, 248, 0.07)',
-              border: '1px solid rgba(56, 189, 248, 0.2)',
-              borderRadius: '10px',
-              padding: '0.65rem 0.9rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                <Wallet size={15} color="var(--primary)" />
-                Método de pago: <strong style={{ color: '#FFF' }}>Mi Saldo</strong>
-              </div>
-              <span style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--primary)' }}>
-                Bs. {userBalanceBs} disponible
-              </span>
-            </div>
-
-            {/* Insufficient balance warning card EXCLUSIVELY IN BS */}
-            {paymentMethod === 'wallet' && user && isInsufficientWallet && (
-              <div style={{
-                background: 'rgba(239, 68, 68, 0.1)',
-                border: '1px solid var(--danger)',
-                borderRadius: 'var(--radius-sm)',
-                padding: '0.75rem',
-                marginBottom: '1rem',
-                fontSize: '0.8rem',
-                color: '#FF8888',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between'
-              }}>
-                <span>Saldo insuficiente en tu cuenta (Bs. {userBalanceBs})</span>
-                <button
-                  onClick={() => {
-                    setIsCartOpen(false);
-                    setWalletModalOpen(true);
-                  }}
-                  className="btn btn-gold btn-sm"
-                  style={{ fontSize: '0.7rem', padding: '0.3rem 0.6rem' }}
-                >
-                  Recargar Saldo
-                </button>
-              </div>
-            )}
-
-            {/* TOTAL PRICE SUMMARY EXCLUSIVELY IN BS */}
             <div style={{
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              marginBottom: '1rem',
-              background: 'rgba(255, 255, 255, 0.03)',
-              padding: '0.85rem',
-              borderRadius: '8px'
+              marginBottom: '0.85rem',
+              background: 'rgba(255, 255, 255, 0.04)',
+              padding: '0.75rem 0.85rem',
+              borderRadius: '10px'
             }}>
-              <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Total a Pagar:</span>
-              <span style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--accent-gold)' }}>
-                Bs. {totalInBs}
+              <span style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>Total a Pagar:</span>
+              <span data-price={totalInBsNum} style={{ fontSize: '1.4rem', fontWeight: 900, color: 'var(--accent-gold)' }}>
+                {totalInBs}
               </span>
             </div>
 
-            {/* Final Checkout Button */}
             <button
-              onClick={handleCheckout}
-              disabled={loading || (paymentMethod === 'wallet' && isInsufficientWallet)}
+              type="submit"
+              disabled={loading}
+              data-price={totalInBsNum}
               className="btn btn-primary btn-lg"
               style={{ width: '100%' }}
             >
-              {loading ? 'Procesando Orden...' : `Pagar Ahora (Bs. ${totalInBs})`}
+              {loading ? 'Generando Factura...' : `Confirmar Pago Móvil (${totalInBs})`}
               <ArrowRight size={18} />
             </button>
-          </div>
+          </form>
         )}
-
       </div>
     </div>
   );

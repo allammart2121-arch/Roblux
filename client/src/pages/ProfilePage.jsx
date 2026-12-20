@@ -1,15 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { User, Wallet, ShoppingBag, Clock, ShieldCheck, PlusCircle, CheckCircle2, XCircle, ArrowUpRight, Gamepad2, MessageSquare } from 'lucide-react';
+import { ShoppingBag, CheckCircle2, Clock, Receipt, Gift, Copy, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiService } from '../services/api';
+import { formatBs } from '../utils/formatBs';
 
-export default function ProfilePage() {
-  const { user, setWalletModalOpen } = useAuth();
+export default function ProfilePage({ onViewInvoice }) {
+  const { user, showToast } = useAuth();
   const [orders, setOrders] = useState([]);
-  const [transactions, setTransactions] = useState([]);
-  const [activeTab, setActiveTab] = useState('orders'); // 'orders' | 'transactions'
   const [loading, setLoading] = useState(true);
-  const [supportPhone, setSupportPhone] = useState('584141234567');
+  const [copiedCode, setCopiedCode] = useState(null);
   const [usdtRate, setUsdtRate] = useState(() => {
     const cached = localStorage.getItem('cached_usdt_rate');
     return cached ? parseFloat(cached) : 792;
@@ -19,31 +18,22 @@ export default function ProfilePage() {
     fetchProfileData();
     apiService.getSettings()
       .then(res => {
-        if (res.success && res.settings) {
-          if (res.settings.supportPhone) {
-            const cleaned = res.settings.supportPhone.replace(/[^0-9]/g, '');
-            if (cleaned) setSupportPhone(cleaned);
-          }
-          if (res.settings.usdtRate) {
-            const r = parseFloat(res.settings.usdtRate);
-            setUsdtRate(r);
-            localStorage.setItem('cached_usdt_rate', String(r));
-          }
+        if (res.success && res.settings && res.settings.usdtRate) {
+          const r = parseFloat(res.settings.usdtRate);
+          setUsdtRate(r);
+          localStorage.setItem('cached_usdt_rate', String(r));
         }
       })
       .catch(err => console.error('Error fetching settings for profile:', err));
+
+    const interval = setInterval(fetchProfileData, 10000);
+    return () => clearInterval(interval);
   }, []);
 
   const fetchProfileData = async () => {
-    setLoading(true);
     try {
-      const [ordersRes, txRes] = await Promise.all([
-        apiService.getUserOrders(),
-        apiService.getWalletTransactions()
-      ]);
-
+      const ordersRes = await apiService.getUserOrders();
       if (ordersRes.success) setOrders(ordersRes.orders);
-      if (txRes.success) setTransactions(txRes.transactions);
     } catch (err) {
       console.error('Error loading profile history:', err);
     } finally {
@@ -51,247 +41,180 @@ export default function ProfilePage() {
     }
   };
 
-  const getWhatsAppUrl = (order) => {
-    const itemsText = order.items ? order.items.map(i => `${i.title} (x${i.quantity})`).join(', ') : 'Ítems de Tienda';
-    const text = encodeURIComponent(
-      `¡Hola Administrador! 👋\n` +
-      `Tengo una consulta sobre mi orden *${order.id}*.\n` +
-      `🎮 *Usuario Roblox*: ${order.robloxTargetUser}\n` +
-      `📦 *Ítems*: ${itemsText}\n` +
-      `💵 *Monto*: $${order.totalAmount.toFixed(2)} USD (Bs. ${(order.totalAmount * usdtRate).toFixed(2)})`
-    );
-    return `https://wa.me/${supportPhone}?text=${text}`;
+  const getOrderTotalBs = (order) => {
+    if (order?.totalAmountBs && parseFloat(order.totalAmountBs) > 0) {
+      return Number(parseFloat(order.totalAmountBs).toFixed(2));
+    }
+    return Number(((parseFloat(order?.totalAmount) || 0) * usdtRate).toFixed(2));
+  };
+
+  const copyCode = (code) => {
+    const onDone = () => {
+      setCopiedCode(code);
+      showToast('¡Código Gift Card copiado!');
+      setTimeout(() => setCopiedCode(null), 2000);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(onDone).catch(() => {});
+    }
   };
 
   if (!user) {
     return (
       <div className="container" style={{ padding: '5rem 0', textAlign: 'center' }}>
-        <h2>Inicia sesión para ver tu perfil.</h2>
+        <h2>Inicia sesión para ver tus compras y códigos Gift Card.</h2>
       </div>
     );
   }
 
-  const walletBalanceBs = (parseFloat(user.walletBalance || 0) * usdtRate).toFixed(2);
-
   return (
     <div className="container" style={{ padding: '2rem 0' }}>
       
-      {/* Header Profile Summary Grid */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-        gap: '1.5rem',
-        marginBottom: '2.5rem'
-      }}>
-        
-        {/* Profile Info Card */}
-        <div className="glass-card" style={{ padding: '1.75rem', display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+      {/* Profile Info Card */}
+      <div className="glass-card" style={{ padding: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', marginBottom: '2rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1.1rem' }}>
           <div style={{
-            width: '64px',
-            height: '64px',
-            borderRadius: '20px',
+            width: '58px',
+            height: '58px',
+            borderRadius: '18px',
             background: 'var(--primary-gradient)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: '#000',
-            fontWeight: 800,
-            fontSize: '1.8rem',
+            color: '#04101A',
+            fontWeight: 900,
+            fontSize: '1.6rem',
             boxShadow: 'var(--shadow-glow)'
           }}>
             {user.username.charAt(0).toUpperCase()}
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.2rem' }}>
-              <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#FFF' }}>{user.username}</h2>
-              <span className="badge badge-cyan">Cuenta Verificada</span>
+              <h2 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#FFF', margin: 0 }}>{user.username}</h2>
+              <span className="badge badge-primary">Cliente Verificado</span>
             </div>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.2rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <MessageSquare size={13} color="var(--primary)" /> {user.whatsapp ? `WhatsApp: ${user.whatsapp}` : user.email}
-            </p>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-              <Gamepad2 size={14} color="var(--primary)" /> Roblox User: <strong style={{ color: '#FFF' }}>{user.robloxUsername || user.username}</strong>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', margin: 0 }}>
+              Aquí puedes revisar tus facturas y copiar los códigos de tus Gift Cards.
             </p>
           </div>
         </div>
 
-        {/* Virtual Wallet Balance Card (DISPLAYED EXCLUSIVELY IN BS) */}
-        <div className="glass-card" style={{
-          padding: '1.75rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          background: 'linear-gradient(135deg, rgba(255, 215, 0, 0.12) 0%, rgba(138, 43, 226, 0.15) 100%)',
-          border: '1px solid var(--accent-gold)'
-        }}>
-          <div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.3rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Wallet size={16} color="var(--accent-gold)" /> Saldo en Billetera Virtual
-            </div>
-            <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--accent-gold)' }}>
-              Bs. {walletBalanceBs}
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
-              Tasa del día: 1 USD = {usdtRate.toFixed(2)} Bs.
-            </div>
-          </div>
-
-          <button
-            onClick={() => setWalletModalOpen(true)}
-            className="btn btn-gold btn-lg"
-            style={{ borderRadius: '16px' }}
-          >
-            <PlusCircle size={20} /> Recargar Fondos
-          </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--primary)', fontWeight: 800, fontSize: '0.9rem' }}>
+          <ShoppingBag size={18} />
+          <span>{orders.length} compra(s) registrada(s)</span>
         </div>
-
       </div>
 
-      {/* History Tabs Navigation */}
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', borderBottom: '1px solid var(--border-color)', paddingBottom: '0.75rem' }}>
-        <button
-          onClick={() => setActiveTab('orders')}
-          className={`btn ${activeTab === 'orders' ? 'btn-primary' : 'btn-outline'}`}
-        >
-          <ShoppingBag size={18} /> Historial de Compras ({orders.length})
-        </button>
+      {/* Orders & Gift Card Codes Table */}
+      <div className="glass-card" style={{ padding: '1.5rem', overflowX: 'auto' }}>
+        <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#FFF', marginBottom: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Gift size={20} color="var(--primary)" /> Mis Compras, Facturas y PIN Gift Card
+        </h3>
 
-        <button
-          onClick={() => setActiveTab('transactions')}
-          className={`btn ${activeTab === 'transactions' ? 'btn-primary' : 'btn-outline'}`}
-        >
-          <Wallet size={18} /> Historial de Depósitos ({transactions.length})
-        </button>
-      </div>
+        {loading ? (
+          <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-muted)' }}>
+            Cargando facturas...
+          </div>
+        ) : orders.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)' }}>
+            <ShoppingBag size={42} style={{ marginBottom: '0.75rem', opacity: 0.5 }} />
+            <p>Aún no has realizado ninguna compra.</p>
+          </div>
+        ) : (
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>
+                <th style={{ padding: '0.8rem' }}>Factura</th>
+                <th style={{ padding: '0.8rem' }}>Gift Cards</th>
+                <th style={{ padding: '0.8rem' }}>Ref. Pago Móvil</th>
+                <th style={{ padding: '0.8rem' }}>Monto Total</th>
+                <th style={{ padding: '0.8rem' }}>PIN Gift Card</th>
+                <th style={{ padding: '0.8rem' }}>Estado</th>
+                <th style={{ padding: '0.8rem', textAlign: 'right' }}>Factura</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map(order => {
+                const orderBsNum = getOrderTotalBs(order);
+                const orderBs = formatBs(orderBsNum);
+                const codes = Array.isArray(order.giftCardCodes) ? order.giftCardCodes.filter(Boolean) : [];
 
-      {/* Tab Content: Orders Table */}
-      {activeTab === 'orders' && (
-        <div className="glass-card" style={{ padding: '1.5rem', overflowX: 'auto' }}>
-          {orders.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)' }}>
-              <ShoppingBag size={42} style={{ marginBottom: '0.75rem', opacity: 0.5 }} />
-              <p>Aún no has realizado ninguna compra.</p>
-            </div>
-          ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>
-                  <th style={{ padding: '0.85rem' }}>ID Orden</th>
-                  <th style={{ padding: '0.85rem' }}>Ítems Adquiridos</th>
-                  <th style={{ padding: '0.85rem' }}>Usuario Roblox</th>
-                  <th style={{ padding: '0.85rem' }}>Método Pago</th>
-                  <th style={{ padding: '0.85rem' }}>Monto Total</th>
-                  <th style={{ padding: '0.85rem' }}>Estado</th>
-                  <th style={{ padding: '0.85rem', textAlign: 'right' }}>Contacto</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.map(order => {
-                  const orderBs = (order.totalAmount * usdtRate).toFixed(2);
-                  return (
-                    <tr key={order.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                      <td style={{ padding: '0.85rem', fontWeight: 700, fontFamily: 'monospace', color: 'var(--primary)' }}>
-                        {order.id}
-                      </td>
-                      <td style={{ padding: '0.85rem' }}>
-                        {order.items.map(item => `${item.title} (x${item.quantity})`).join(', ')}
-                      </td>
-                      <td style={{ padding: '0.85rem', color: '#FFF' }}>{order.robloxTargetUser}</td>
-                      <td style={{ padding: '0.85rem', textTransform: 'capitalize' }}>
-                        {order.paymentMethod === 'wallet' ? 'Billetera Virtual' : 'Pasarela Directa'}
-                      </td>
-                      <td style={{ padding: '0.85rem' }}>
-                        <div style={{ fontWeight: 800, color: 'var(--primary)' }}>${order.totalAmount.toFixed(2)}</div>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--accent-gold)', fontWeight: 700 }}>Bs. {orderBs}</div>
-                      </td>
-                      <td style={{ padding: '0.85rem' }}>
+                return (
+                  <tr key={order.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                    <td style={{ padding: '0.8rem', fontWeight: 700, fontFamily: 'monospace', color: 'var(--primary)' }}>
+                      {order.id}
+                    </td>
+                    <td style={{ padding: '0.8rem', color: '#FFF', fontWeight: 600 }}>
+                      {order.items.map(item => `${item.title} (x${item.quantity})`).join(', ')}
+                    </td>
+                    <td style={{ padding: '0.8rem', fontFamily: 'monospace', color: 'var(--text-muted)' }}>
+                      {order.paymentReference || order.paymentDetails?.reference || '—'}
+                    </td>
+                    <td style={{ padding: '0.8rem' }}>
+                      <div data-price={orderBsNum} style={{ fontSize: '0.92rem', color: 'var(--accent-gold)', fontWeight: 800 }}>
+                        {orderBs}
+                      </div>
+                    </td>
+                    <td style={{ padding: '0.8rem' }}>
+                      {codes.length > 0 ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                          {codes.map((c, idx) => (
+                            <div key={`${c}-${idx}`} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+                              <code style={{
+                                background: 'rgba(34, 197, 94, 0.14)',
+                                border: '1px solid rgba(34, 197, 94, 0.4)',
+                                color: '#86EFAC',
+                                padding: '0.2rem 0.45rem',
+                                borderRadius: '6px',
+                                fontWeight: 800,
+                                fontSize: '0.8rem'
+                              }}>
+                                {c}
+                              </code>
+                              <button
+                                type="button"
+                                onClick={() => copyCode(c)}
+                                className="btn btn-outline btn-sm"
+                                style={{ padding: '0.18rem 0.4rem', height: '24px' }}
+                                title="Copiar código"
+                              >
+                                {copiedCode === c ? <Check size={12} color="var(--success)" /> : <Copy size={12} />}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <span style={{ fontSize: '0.78rem', color: 'var(--text-dim)' }}>Esperando verificación...</span>
+                      )}
+                    </td>
+                    <td style={{ padding: '0.8rem' }}>
+                      {order.status === 'Entregado' ? (
                         <span className="badge badge-green">
-                          <CheckCircle2 size={12} /> {order.status}
+                          <CheckCircle2 size={12} style={{ marginRight: '3px' }} /> {order.status}
                         </span>
-                      </td>
-                      <td style={{ padding: '0.85rem', textAlign: 'right' }}>
-                        <a
-                          href={getWhatsAppUrl(order)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn btn-sm"
-                          style={{
-                            background: '#25D366',
-                            color: '#000',
-                            fontWeight: 700,
-                            padding: '0.35rem 0.75rem',
-                            borderRadius: '20px'
-                          }}
-                        >
-                          <MessageSquare size={14} /> WhatsApp Admin
-                        </a>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
-
-      {/* Tab Content: Transactions Table */}
-      {activeTab === 'transactions' && (
-        <div className="glass-card" style={{ padding: '1.5rem', overflowX: 'auto' }}>
-          {transactions.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)' }}>
-              <Wallet size={42} style={{ marginBottom: '0.75rem', opacity: 0.5 }} />
-              <p>No tienes transacciones de depósito registradas.</p>
-            </div>
-          ) : (
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>
-                  <th style={{ padding: '0.85rem' }}>ID Transacción</th>
-                  <th style={{ padding: '0.85rem' }}>Tipo</th>
-                  <th style={{ padding: '0.85rem' }}>Canal de Pago</th>
-                  <th style={{ padding: '0.85rem' }}>Código Referencia</th>
-                  <th style={{ padding: '0.85rem' }}>Monto en Bs.</th>
-                  <th style={{ padding: '0.85rem' }}>Estado</th>
-                  <th style={{ padding: '0.85rem' }}>Fecha</th>
-                </tr>
-              </thead>
-              <tbody>
-                {transactions.map(tx => {
-                  const txBs = (tx.amount * usdtRate).toFixed(2);
-                  return (
-                    <tr key={tx.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                      <td style={{ padding: '0.85rem', fontWeight: 700, fontFamily: 'monospace', color: 'var(--text-muted)' }}>
-                        {tx.id.slice(0, 8)}...
-                      </td>
-                      <td style={{ padding: '0.85rem', textTransform: 'capitalize' }}>
-                        {tx.type === 'deposit' ? 'Recarga Saldo' : 'Compra Tienda'}
-                      </td>
-                      <td style={{ padding: '0.85rem', textTransform: 'uppercase', color: 'var(--accent-gold)' }}>
-                        {tx.paymentMethod}
-                      </td>
-                      <td style={{ padding: '0.85rem', fontFamily: 'monospace', color: 'var(--primary)' }}>
-                        {tx.referenceCode}
-                      </td>
-                      <td style={{ padding: '0.85rem', fontWeight: 800, color: tx.type === 'deposit' ? 'var(--accent-gold)' : 'var(--danger)' }}>
-                        {tx.type === 'deposit' ? '+' : '-'}Bs. {txBs} (${tx.amount.toFixed(2)})
-                      </td>
-                      <td style={{ padding: '0.85rem' }}>
-                        {tx.status === 'approved' && <span className="badge badge-green">APROBADO</span>}
-                        {tx.status === 'pending' && <span className="badge badge-gold">PENDIENTE</span>}
-                        {tx.status === 'rejected' && <span className="badge badge-red">RECHAZADO</span>}
-                      </td>
-                      <td style={{ padding: '0.85rem', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-                        {new Date(tx.createdAt).toLocaleDateString()} {new Date(tx.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
+                      ) : (
+                        <span className="badge badge-gold">
+                          <Clock size={12} style={{ marginRight: '3px' }} /> {order.status}
+                        </span>
+                      )}
+                    </td>
+                    <td style={{ padding: '0.8rem', textAlign: 'right' }}>
+                      <button
+                        type="button"
+                        onClick={() => onViewInvoice && onViewInvoice(order)}
+                        className="btn btn-primary btn-sm"
+                        style={{ borderRadius: '999px', padding: '0.32rem 0.75rem' }}
+                      >
+                        <Receipt size={13} /> Ver Factura
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
 
     </div>
   );

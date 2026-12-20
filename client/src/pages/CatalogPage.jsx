@@ -51,7 +51,8 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
   });
   const [catalogActive, setCatalogActive] = useState(true);
   const [allProducts, setAllProducts] = useState([]);
-  const [bannerNotice, setBannerNotice] = useState('¡Recargas activas las 24 horas!');
+  const [bannerNotice, setBannerNotice] = useState('Gift Cards digitales con código canjeable. Paga directo desde el carrito por Pago Móvil.');
+
   const [localCatalog, setLocalCatalog] = useState('Roblox');
   const selectedCatalog =
     activeCategory === 'PlayStation' || activeCategory === 'Roblox'
@@ -168,7 +169,7 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
             color: '#FFF',
             marginBottom: '0.55rem'
           }}>
-            Catálogo Oficial <span style={{ color: 'var(--primary)' }}>Roblox</span> &{' '}
+            Gift Cards <span style={{ color: 'var(--primary)' }}>Robux</span> &{' '}
             <span style={{ color: '#60A5FA' }}>PlayStation</span>
           </h1>
 
@@ -192,10 +193,12 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
             padding: '0.32rem 0.9rem',
             fontSize: '0.78rem',
             fontWeight: 700,
-            color: '#E2F1FA'
+            color: '#E2F1FA',
+            flexWrap: 'wrap',
+            justifyContent: 'center'
           }}>
             <ShieldCheck size={14} color="var(--primary)" />
-            <span>Pago Móvil • Tasa BCV • Entrega Rápida y Segura</span>
+            <span>Pago Móvil y Transferencia Bancaria • Tasa BCV • Código Gift Card Digital</span>
           </div>
 
         </div>
@@ -217,7 +220,7 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
               <RobuxCoinIcon size={22} />
               <span className="catalog-tab-label">
                 <span>Catálogo Roblox</span>
-                <small>{robloxProducts.length} paquetes</small>
+                <small>{robloxProducts.length} Gift Cards</small>
               </span>
             </button>
 
@@ -233,7 +236,7 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
               </span>
               <span className="catalog-tab-label">
                 <span>Catálogo PlayStation</span>
-                <small>{playstationProducts.length} paquetes</small>
+                <small>{playstationProducts.length} Gift Cards</small>
               </span>
             </button>
           </div>
@@ -278,12 +281,10 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
                   </div>
                   <div>
                     <h2 style={{ fontSize: '1.18rem', fontWeight: 800, color: '#FFF', margin: 0 }}>
-                      {isPlayStation ? 'Catálogo PlayStation' : 'Catálogo Robux'}
+                      {isPlayStation ? 'Gift Cards PlayStation' : 'Gift Cards Robux'}
                     </h2>
                     <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
-                      {isPlayStation
-                        ? '¡Los mejores precios de PlayStation en Venezuela! Directo a tu cuenta'
-                        : '¡Los mejores precios de Robux en Venezuela! Directo a tu cuenta'}
+                      Recibe tu factura digital y tu código canjeable al verificar el Pago Móvil
                     </p>
                   </div>
                 </div>
@@ -304,7 +305,11 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
               {/* 2-COLUMN COMPACT CATALOG GRID */}
               <div className="catalog-two-col-grid">
                 {visibleProducts.map(item => (
-                  <ProductCard key={item.id} product={item} usdtRate={usdtRate} />
+                  <ProductCard
+                    key={item.id}
+                    product={item}
+                    usdtRate={usdtRate}
+                  />
                 ))}
               </div>
             </>
@@ -313,7 +318,7 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
               <Gift size={38} color="var(--primary)" style={{ marginBottom: '0.75rem', opacity: 0.75 }} />
               <h3 style={{ color: '#FFF', marginBottom: '0.35rem' }}>Catálogo en actualización</h3>
               <p style={{ fontSize: '0.86rem', margin: 0 }}>
-                Muy pronto habrá nuevos paquetes de {selectedCatalog} disponibles.
+                Muy pronto habrá nuevas Gift Cards de {selectedCatalog} disponibles.
               </p>
             </div>
           )}

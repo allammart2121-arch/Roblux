@@ -6,9 +6,7 @@ import Footer from './components/Footer';
 import CatalogPage from './pages/CatalogPage';
 import ProfilePage from './pages/ProfilePage';
 import CartDrawer from './components/CartDrawer';
-import WalletDepositModal from './components/WalletDepositModal';
-import PaymentGatewayModal from './components/PaymentGatewayModal';
-import WhatsAppSuccessModal from './components/WhatsAppSuccessModal';
+import OrderInvoiceModal from './components/OrderInvoiceModal';
 import AuthModals from './components/AuthModals';
 import InstallPwaBanner from './components/InstallPwaBanner';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
@@ -17,8 +15,7 @@ function ClientContent() {
   const { toast } = useAuth();
   const [currentPage, setCurrentPage] = useState('catalog'); // 'catalog' | 'profile'
   const [activeCategory, setActiveCategory] = useState('Roblox');
-  const [activePaymentProcess, setActivePaymentProcess] = useState(null);
-  const [completedOrderForWhatsApp, setCompletedOrderForWhatsApp] = useState(null);
+  const [activeInvoiceOrder, setActiveInvoiceOrder] = useState(null);
 
   const handleSelectCategory = (cat) => {
     setActiveCategory(cat);
@@ -56,27 +53,18 @@ function ClientContent() {
           />
         )}
 
-        {currentPage === 'profile' && <ProfilePage />}
+        {currentPage === 'profile' && (
+          <ProfilePage onViewInvoice={(order) => setActiveInvoiceOrder(order)} />
+        )}
       </main>
 
-      {/* Global Customer Drawers & Modals */}
-      <CartDrawer onOrderCreated={(order) => setCompletedOrderForWhatsApp(order)} />
-      
-      <WalletDepositModal
-        onStartPaymentProcess={(paymentData) => setActivePaymentProcess(paymentData)}
-      />
+      {/* Global Customer Drawers & Modals (No Wallet / Deposits) */}
+      <CartDrawer onOrderCreated={(order) => setActiveInvoiceOrder(order)} />
 
-      {activePaymentProcess && (
-        <PaymentGatewayModal
-          paymentData={activePaymentProcess}
-          onClose={() => setActivePaymentProcess(null)}
-        />
-      )}
-
-      {completedOrderForWhatsApp && (
-        <WhatsAppSuccessModal
-          orderData={completedOrderForWhatsApp}
-          onClose={() => setCompletedOrderForWhatsApp(null)}
+      {activeInvoiceOrder && (
+        <OrderInvoiceModal
+          orderData={activeInvoiceOrder}
+          onClose={() => setActiveInvoiceOrder(null)}
         />
       )}
 

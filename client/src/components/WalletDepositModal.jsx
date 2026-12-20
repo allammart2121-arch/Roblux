@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Wallet, Smartphone, CheckCircle2, ArrowRight, Clock, MessageSquare, Copy, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiService } from '../services/api';
+import { formatBs, formatBsNumber } from '../utils/formatBs';
 
 export default function WalletDepositModal({ onStartPaymentProcess }) {
   const { walletModalOpen, setWalletModalOpen, user, showToast, refreshBalance } = useAuth();
@@ -57,7 +58,7 @@ export default function WalletDepositModal({ onStartPaymentProcess }) {
   };
 
   const copyAllPaymentData = () => {
-    const textToCopy = `DATOS PAGO MÓVIL:\nBanco: ${settings.pagoMovilBank}\nTeléfono: ${settings.pagoMovilPhone}\nRIF / Cédula: ${settings.pagoMovilId}\nMonto a Transferir: Bs. ${amountInLocalCurrency}`;
+    const textToCopy = `DATOS PAGO MÓVIL / TRANSFERENCIA:\nBanco: ${settings.pagoMovilBank}\nTeléfono: ${settings.pagoMovilPhone}\nRIF / Cédula: ${settings.pagoMovilId}\nMonto a Transferir: ${amountFormattedBs}`;
     copyToClipboard(textToCopy, 'all');
   };
 
@@ -84,7 +85,8 @@ export default function WalletDepositModal({ onStartPaymentProcess }) {
   const usdtRate = parseFloat(settings.usdtRate) || parseFloat(localStorage.getItem('cached_usdt_rate') || '792');
   const parsedBs = parseFloat(amountBs) || 0;
   const finalAmountUsd = parsedBs > 0 ? (parsedBs / usdtRate) : 0;
-  const amountInLocalCurrency = parsedBs > 0 ? parsedBs.toFixed(2) : '0.00';
+  const amountInLocalCurrency = parsedBs > 0 ? formatBsNumber(parsedBs) : '0';
+  const amountFormattedBs = formatBs(parsedBs > 0 ? parsedBs : 0);
 
   const handleSubmitDeposit = async (e) => {
     e.preventDefault();
@@ -131,8 +133,8 @@ export default function WalletDepositModal({ onStartPaymentProcess }) {
     `¡Hola Administrador de ROBUX SHOP! 👋\n` +
     `Acabo de enviar una solicitud de recarga de saldo en ROBUX SHOP.\n\n` +
     `👤 *Usuario*: ${user?.username}\n` +
-    `💵 *Monto en Bolívares*: Bs. ${amountInLocalCurrency}\n` +
-    `💳 *Canal*: PAGO MÓVIL\n` +
+    `💵 *Monto en Bolívares*: ${amountFormattedBs}\n` +
+    `💳 *Canal*: PAGO MÓVIL / TRANSFERENCIA (Tasa BCV)\n` +
     `📌 *Referencia*: ${refCode}\n\n` +
     `Adjunto mi comprobante para su verificación y aprobación de saldo. ¡Gracias!`
   );
@@ -172,7 +174,7 @@ export default function WalletDepositModal({ onStartPaymentProcess }) {
           <div>
             <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#FFF' }}>Recargar Mi Saldo</h2>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              Acredita fondos en Bolívares a tu cuenta mediante Pago Móvil.
+              Acredita fondos en Bolívares mediante Pago Móvil o Transferencia Bancaria (Tasa BCV).
             </p>
           </div>
         </div>
@@ -200,7 +202,7 @@ export default function WalletDepositModal({ onStartPaymentProcess }) {
             </h3>
 
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1.25rem', lineHeight: 1.5 }}>
-              Tu comprobante con referencia <strong style={{ color: 'var(--primary)', fontFamily: 'monospace' }}>{submittedTx.referenceCode}</strong> por el monto de <strong style={{ color: 'var(--accent-gold)' }}>Bs. {amountInLocalCurrency}</strong> ha sido enviado al Administrador para su verificación.
+              Tu comprobante con referencia <strong style={{ color: 'var(--primary)', fontFamily: 'monospace' }}>{submittedTx.referenceCode}</strong> por el monto de <strong style={{ color: 'var(--accent-gold)' }}>{amountFormattedBs}</strong> ha sido enviado al Administrador para su verificación.
             </p>
 
             <div style={{
@@ -212,7 +214,7 @@ export default function WalletDepositModal({ onStartPaymentProcess }) {
               fontSize: '0.8rem',
               color: 'var(--text-muted)'
             }}>
-              Apenas el Administrador verifique el pago en el panel, tus fondos de <strong style={{ color: 'var(--accent-gold)' }}>Bs. {amountInLocalCurrency}</strong> se acreditarán automáticamente en tu cuenta.
+              Apenas el Administrador verifique el pago en el panel, tus fondos de <strong style={{ color: 'var(--accent-gold)' }}>{amountFormattedBs}</strong> se acreditarán automáticamente en tu cuenta.
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -288,7 +290,7 @@ export default function WalletDepositModal({ onStartPaymentProcess }) {
             }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', fontSize: '0.82rem' }}>
                 <div style={{ color: 'var(--primary)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.1rem' }}>
-                  <Smartphone size={18} /> Datos Oficiales para Pago Móvil:
+                  <Smartphone size={18} /> Datos Oficiales (Pago Móvil / Transferencia - Tasa BCV):
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--text-muted)' }}>
@@ -331,7 +333,7 @@ export default function WalletDepositModal({ onStartPaymentProcess }) {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', color: 'var(--accent-gold)', fontWeight: 800, marginTop: '0.1rem', fontSize: '1rem' }}>
-                  <span>Monto a Transferir: <span style={{ fontSize: '1.1rem', color: '#FFF' }}>Bs. {amountInLocalCurrency}</span></span>
+                  <span>Monto a Transferir: <span style={{ fontSize: '1.1rem', color: '#FFF' }}>{amountFormattedBs}</span></span>
                   <button
                     type="button"
                     onClick={() => copyToClipboard(amountInLocalCurrency, 'Monto')}
@@ -391,10 +393,11 @@ export default function WalletDepositModal({ onStartPaymentProcess }) {
             <button
               type="submit"
               disabled={loading}
+              data-price={parsedBs}
               className="btn btn-primary btn-lg"
               style={{ width: '100%' }}
             >
-              {loading ? 'Enviando Solicitud...' : `Enviar Recarga (Bs. ${amountInLocalCurrency})`}
+              {loading ? 'Enviando Solicitud...' : `Enviar Recarga (${amountFormattedBs})`}
               <ArrowRight size={18} />
             </button>
           </form>

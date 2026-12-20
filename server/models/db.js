@@ -228,10 +228,11 @@ class LocalDB {
     return this.data.orders;
   }
 
-  updateOrderStatus(orderId, status) {
+  updateOrderStatus(orderId, status, extraFields = {}) {
     const order = this.data.orders.find(o => o.id === orderId);
     if (order) {
-      order.status = status;
+      if (status) order.status = status;
+      Object.assign(order, extraFields);
       order.updatedAt = new Date().toISOString();
       this.save();
       return order;

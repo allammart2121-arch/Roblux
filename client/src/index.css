@@ -452,6 +452,33 @@ body {
   white-space: nowrap;
 }
 
+.catalog-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.catalog-wa-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+  color: #FFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-shadow: 0 2px 10px rgba(37, 211, 102, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  flex-shrink: 0;
+}
+
+.catalog-wa-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(37, 211, 102, 0.55);
+}
+
 .catalog-add-btn {
   display: inline-flex;
   align-items: center;
@@ -589,9 +616,19 @@ body {
     font-size: 0.86rem;
   }
 
-  .catalog-add-btn {
+  .catalog-card-actions {
     width: 100%;
-    padding: 0.34rem 0.5rem;
+    gap: 0.3rem;
+  }
+
+  .catalog-wa-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  .catalog-add-btn {
+    flex: 1;
+    padding: 0.34rem 0.45rem;
     font-size: 0.72rem;
   }
 

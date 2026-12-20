@@ -187,10 +187,10 @@ exports.createProduct = async (req, res, next) => {
         ? description.trim()
         : (isPlayStation
             ? 'Entrega rápida y segura directo a tu cuenta PlayStation.'
-            : 'Entrega rápida y segura directo a tu cuenta de Roblox.'),
+            : 'Entrega rápida y segura mediante Plus directo a tu cuenta de Roblox.'),
       deliveryTime: deliveryTime && deliveryTime.trim()
         ? deliveryTime.trim()
-        : 'Directo a tu cuenta',
+        : (isPlayStation ? 'Directo a tu cuenta' : 'Mediante Plus • Directo a tu cuenta'),
       popular: false
     };
 
@@ -290,20 +290,42 @@ exports.getAllOrders = async (req, res, next) => {
 exports.updateOrderStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { status } = req.body; // 'Pendiente' | 'Procesando' | 'Entregado' | 'Cancelado'
+    const { status, giftCardCodes, deliveryNotes } = req.body; // status: 'Pendiente' | 'Procesando' | 'Entregado' | 'Cancelado'
 
-    if (!['Pendiente', 'Procesando', 'Entregado', 'Cancelado'].includes(status)) {
+    if (status && !['Pendiente', 'Procesando', 'Entregado', 'Cancelado'].includes(status)) {
       return res.status(400).json({ success: false, error: 'Estado de orden inválido.' });
     }
 
-    const updatedOrder = db.updateOrderStatus(id, status);
+    const extraFields = {};
+    if (giftCardCodes !== undefined) {
+      if (Array.isArray(giftCardCodes)) {
+        extraFields.giftCardCodes = giftCardCodes
+          .map(c => String(c || '').trim())
+          .filter(Boolean);
+      } else if (typeof giftCardCodes === 'string') {
+        extraFields.giftCardCodes = giftCardCodes
+          .split(/\r?\n|,/)
+          .map(c => c.trim())
+          .filter(Boolean);
+      }
+    }
+    if (deliveryNotes !== undefined) {
+      extraFields.deliveryNotes = String(deliveryNotes || '').trim();
+    }
+    if (status === 'Entregado') {
+      extraFields.deliveredAt = new Date().toISOString();
+    }
+
+    const updatedOrder = db.updateOrderStatus(id, status, extraFields);
     if (!updatedOrder) {
       return res.status(404).json({ success: false, error: 'Orden no encontrada.' });
     }
 
     return res.json({
       success: true,
-      message: `Estado de la orden ${id} cambiado a "${status}".`,
+      message: extraFields.giftCardCodes && extraFields.giftCardCodes.length > 0
+        ? `Código(s) Gift Card guardados y orden ${id} actualizada a "${updatedOrder.status}".`
+        : `Estado de la orden ${id} cambiado a "${updatedOrder.status}".`,
       order: updatedOrder
     });
   } catch (error) {
