@@ -1,6 +1,6 @@
 const { v4: uuidv4 } = require('uuid');
 const db = require('../models/db');
-const { sendAdminOrderNotification } = require('../utils/adminNotifier');
+const { sendAdminOrderNotification, getOrCreateVapidKeys } = require('../utils/adminNotifier');
 
 exports.getStats = async (req, res, next) => {
   try {
@@ -44,10 +44,73 @@ exports.getSettings = async (req, res, next) => {
     // Never expose private admin notification secrets on the public /api/settings route
     const isAdminRoute = req.originalUrl && req.originalUrl.startsWith('/api/admin');
     if (!isAdminRoute) {
-      const { telegramBotToken, telegramChatId, ntfyTopic, ...publicSettings } = settings;
+      const {
+        telegramBotToken,
+        telegramChatId,
+        ntfyTopic,
+        vapidPrivateKey,
+        vapidPublicKey,
+        ...publicSettings
+      } = settings;
       return res.json({ success: true, settings: publicSettings });
     }
-    return res.json({ success: true, settings });
+    const { vapidPrivateKey, ...safeAdminSettings } = settings;
+    return res.json({ success: true, settings: safeAdminSettings });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.getPushPublicKey = async (req, res, next) => {
+  try {
+    const { publicKey } = getOrCreateVapidKeys();
+    const subs = db.getPushSubscriptions();
+    return res.json({
+      success: true,
+      publicKey,
+      subscribedCount: subs.length
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.subscribeAdminPush = async (req, res, next) => {
+  try {
+    const { subscription } = req.body || {};
+    if (!subscription || !subscription.endpoint || !subscription.keys?.p256dh || !subscription.keys?.auth) {
+      return res.status(400).json({
+        success: false,
+        error: 'Suscripción push inválida.'
+      });
+    }
+
+    db.savePushSubscription({
+      ...subscription,
+      userAgent: req.headers['user-agent'] || ''
+    });
+
+    return res.json({
+      success: true,
+      message: '✅ Dispositivo suscrito a notificaciones en 2do plano.',
+      subscribedCount: db.getPushSubscriptions().length
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.unsubscribeAdminPush = async (req, res, next) => {
+  try {
+    const { endpoint } = req.body || {};
+    if (endpoint) {
+      db.removePushSubscription(endpoint);
+    }
+    return res.json({
+      success: true,
+      message: 'Suscripción eliminada.',
+      subscribedCount: db.getPushSubscriptions().length
+    });
   } catch (error) {
     next(error);
   }
@@ -62,7 +125,9 @@ exports.testAdminNotification = async (req, res, next) => {
       adminNotificationsEnabled: true
     };
 
+    const hasPushSubs = db.getPushSubscriptions().length > 0;
     const hasExternalChannel = Boolean(
+      hasPushSubs ||
       String(overrideSettings.ntfyTopic || '').trim() ||
       (String(overrideSettings.telegramBotToken || '').trim() && String(overrideSettings.telegramChatId || '').trim())
     );
@@ -70,7 +135,7 @@ exports.testAdminNotification = async (req, res, next) => {
     if (!hasExternalChannel) {
       return res.status(400).json({
         success: false,
-        error: 'Configura primero un tema de ntfy o tu Bot de Telegram para enviar una prueba al teléfono.'
+        error: 'Activa primero "Notificaciones en 2do Plano" (o configura ntfy/Telegram) para recibir la prueba.'
       });
     }
 
@@ -86,13 +151,13 @@ exports.testAdminNotification = async (req, res, next) => {
     if (!result.sent) {
       return res.status(400).json({
         success: false,
-        error: `No se pudo enviar la notificación de prueba (${result.errors.join(', ') || 'verifica los datos'}).`
+        error: `No se pudo enviar la notificación de prueba (${result.errors.join(', ') || 'verifica los permisos'}).`
       });
     }
 
     return res.json({
       success: true,
-      message: `✅ Notificación de prueba enviada por: ${result.channels.join(', ').toUpperCase()}.`,
+      message: `✅ Notificación en 2do plano enviada por: ${result.channels.join(', ')}.`,
       channels: result.channels
     });
   } catch (error) {

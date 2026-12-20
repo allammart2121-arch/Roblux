@@ -51,6 +51,9 @@ export default function AdminDashboardPage() {
     const saved = localStorage.getItem('admin_sound_alerts');
     return saved === null ? true : saved === 'true';
   });
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushDevicesCount, setPushDevicesCount] = useState(0);
+  const [subscribingPush, setSubscribingPush] = useState(false);
 
   // Quick rate editor state (for summary tab widget)
   const [quickRate, setQuickRate] = useState(localStorage.getItem('cached_usdt_rate') || '792.00');
@@ -138,9 +141,79 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const urlBase64ToUint8Array = (base64String) => {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  };
+
+  const syncBackgroundPushSubscription = async (silent = false) => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      if (!silent) {
+        showToast('Este navegador no soporta Push en 2do plano. En iPhone añade la web a tu Pantalla de Inicio primero.', 'error');
+      }
+      return false;
+    }
+
+    setSubscribingPush(true);
+    try {
+      const reg = await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+
+      const keyRes = await apiService.getAdminPushPublicKey();
+      if (!keyRes.success || !keyRes.publicKey) {
+        throw new Error('No se pudo obtener la clave VAPID del servidor.');
+      }
+      setPushDevicesCount(keyRes.subscribedCount || 0);
+
+      let sub = await reg.pushManager.getSubscription();
+      const targetKeyBytes = urlBase64ToUint8Array(keyRes.publicKey);
+      if (sub && sub.options && sub.options.applicationServerKey) {
+        const existingBytes = new Uint8Array(sub.options.applicationServerKey);
+        const keyChanged =
+          existingBytes.length !== targetKeyBytes.length ||
+          existingBytes.some((b, i) => b !== targetKeyBytes[i]);
+        if (keyChanged) {
+          await sub.unsubscribe().catch(() => {});
+          sub = null;
+        }
+      }
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: targetKeyBytes
+        });
+      }
+
+      const saveRes = await apiService.subscribeAdminPush(sub.toJSON());
+      if (saveRes.success) {
+        setPushSubscribed(true);
+        setPushDevicesCount(saveRes.subscribedCount || 1);
+        if (!silent) {
+          showToast('✅ ¡Notificaciones en 2do plano activadas! Te llegarán aunque cierres la página.');
+        }
+        return true;
+      }
+      return false;
+    } catch (err) {
+      console.error('Push subscription error:', err);
+      if (!silent) {
+        showToast(err.message || 'No se pudo activar el Push en 2do plano.', 'error');
+      }
+      return false;
+    } finally {
+      setSubscribingPush(false);
+    }
+  };
+
   const handleEnableBrowserNotifications = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
-      showToast('Tu navegador no soporta notificaciones del sistema.', 'error');
+      showToast('Tu navegador no soporta notificaciones push.', 'error');
       return;
     }
     try {
@@ -148,16 +221,40 @@ export default function AdminDashboardPage() {
       setNotifPermission(perm);
       if (perm === 'granted') {
         playAlertSound();
-        await triggerDeviceNotification(
-          '🔔 Notificaciones Activadas — ROBUX SHOP',
-          'Te avisaremos al instante cada vez que llegue una nueva compra por Pago Móvil.'
-        );
-        showToast('✅ Notificaciones activadas en este dispositivo.');
+        const subscribed = await syncBackgroundPushSubscription(false);
+        if (subscribed) {
+          // Send a real server-side push test right away
+          apiService.testAdminNotification().catch(() => {});
+        } else {
+          await triggerDeviceNotification(
+            '🔔 Notificaciones Activadas — ROBUX SHOP',
+            'Te avisaremos al instante cada vez que llegue una nueva compra por Pago Móvil.'
+          );
+        }
       } else if (perm === 'denied') {
         showToast('Permiso bloqueado. Activa las notificaciones en la configuración de tu navegador.', 'error');
       }
     } catch {
       showToast('No se pudo solicitar el permiso de notificaciones.', 'error');
+    }
+  };
+
+  const handleDisableBackgroundPush = async () => {
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          const sub = await reg.pushManager.getSubscription();
+          if (sub) {
+            await apiService.unsubscribeAdminPush(sub.endpoint);
+            await sub.unsubscribe();
+          }
+        }
+      }
+      setPushSubscribed(false);
+      showToast('Notificaciones en 2do plano desactivadas en este dispositivo.');
+    } catch {
+      showToast('No se pudo desactivar la suscripción.', 'error');
     }
   };
 
@@ -174,12 +271,23 @@ export default function AdminDashboardPage() {
 
   const handleTestLocalAlert = async () => {
     if (soundAlertsEnabled) playAlertSound();
-    if (notifPermission === 'granted') {
-      await triggerDeviceNotification(
-        '🔔 Prueba: Nueva compra en ROBUX SHOP',
-        'Factura ORD-PRUEBA • Gift Card 1.000 Robux • 12.000 Bs • Ref: 123456'
-      );
-      showToast('✅ Notificación de prueba enviada en este dispositivo.');
+    if (pushSubscribed) {
+      setTestingNotification(true);
+      try {
+        const res = await apiService.testAdminNotification();
+        if (res.success) {
+          showToast(res.message);
+        }
+      } catch (err) {
+        showToast(err.message || 'Error al enviar push de prueba.', 'error');
+      } finally {
+        setTestingNotification(false);
+      }
+    } else if (notifPermission === 'granted') {
+      const ok = await syncBackgroundPushSubscription(false);
+      if (ok) {
+        apiService.testAdminNotification().catch(() => {});
+      }
     } else {
       await handleEnableBrowserNotifications();
     }
@@ -205,7 +313,18 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     fetchAdminData(true);
-    // Auto refresh every 6 seconds to notify immediately when a new Gift Card purchase arrives
+    // Check/sync existing background Push subscription silently if permission already granted
+    if (typeof window !== 'undefined' && 'Notification' in window && window.Notification.permission === 'granted') {
+      syncBackgroundPushSubscription(true);
+    } else {
+      apiService.getAdminPushPublicKey()
+        .then(res => {
+          if (res.success) setPushDevicesCount(res.subscribedCount || 0);
+        })
+        .catch(() => {});
+    }
+
+    // Auto refresh every 6 seconds to notify immediately while open
     const interval = setInterval(() => {
       fetchAdminData(false);
     }, 6000);
@@ -542,13 +661,18 @@ export default function AdminDashboardPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
           <button
             type="button"
-            onClick={notifPermission === 'granted' ? handleTestLocalAlert : handleEnableBrowserNotifications}
-            className={`btn btn-sm ${notifPermission === 'granted' ? 'btn-primary' : 'btn-gold'}`}
+            onClick={pushSubscribed ? handleTestLocalAlert : handleEnableBrowserNotifications}
+            disabled={subscribingPush || testingNotification}
+            className={`btn btn-sm ${pushSubscribed ? 'btn-primary' : 'btn-gold'}`}
             style={{ borderRadius: '20px' }}
-            title={notifPermission === 'granted' ? 'Probar notificación en este dispositivo' : 'Activar alertas en tiempo real de nuevas compras'}
+            title={pushSubscribed ? 'Push en 2do plano activo — clic para enviar prueba' : 'Activar notificaciones push en 2do plano'}
           >
-            {notifPermission === 'granted' ? <BellRing size={15} /> : <Bell size={15} />}
-            {notifPermission === 'granted' ? 'Notificaciones Activas' : 'Activar Notificaciones'}
+            {pushSubscribed ? <BellRing size={15} /> : <Bell size={15} />}
+            {subscribingPush
+              ? 'Activando...'
+              : pushSubscribed
+                ? `Push 2do Plano Activo (${pushDevicesCount})`
+                : 'Activar Push 2do Plano'}
           </button>
 
           <button
@@ -1000,28 +1124,47 @@ export default function AdminDashboardPage() {
                 marginBottom: '1rem'
               }}>
                 <div style={{ fontSize: '0.84rem', fontWeight: 800, color: '#FFF', marginBottom: '0.5rem' }}>
-                  1. Notificaciones en este dispositivo (Navegador y Sonido)
+                  1. Notificaciones Push en 2do Plano (funcionan con el navegador cerrado)
                 </div>
-                <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
-                  Recibe un aviso visual del sistema y un sonido de alerta apenas un cliente registre un Pago Móvil mientras tengas abierto el Panel Admin.
+                <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.75rem', lineHeight: 1.45 }}>
+                  Al activarlas, tu teléfono o PC recibirá una notificación push nativa en <strong>2do plano</strong> apenas un cliente pague, incluso si cerraste la página. Al tocar la notificación se abrirá directo tu Panel Admin para colocar el PIN.
+                  <br />
+                  <span style={{ color: '#93C5FD' }}>Dispositivos suscritos actualmente: <strong>{pushDevicesCount}</strong> • En iPhone: añade la web a tu Pantalla de Inicio primero.</span>
                 </p>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     onClick={handleEnableBrowserNotifications}
-                    className={`btn btn-sm ${notifPermission === 'granted' ? 'btn-outline' : 'btn-primary'}`}
+                    disabled={subscribingPush}
+                    className={`btn btn-sm ${pushSubscribed ? 'btn-outline' : 'btn-primary'}`}
                   >
-                    <Bell size={14} />
-                    {notifPermission === 'granted' ? 'Permiso Concedido ✓' : 'Activar Notificaciones del Navegador'}
+                    <BellRing size={14} />
+                    {subscribingPush
+                      ? 'Suscribiendo...'
+                      : pushSubscribed
+                        ? 'Push 2do Plano Activo ✓'
+                        : 'Activar Push en 2do Plano'}
                   </button>
 
                   <button
                     type="button"
                     onClick={handleTestLocalAlert}
+                    disabled={testingNotification}
                     className="btn btn-sm btn-gold"
                   >
-                    <BellRing size={14} /> Probar Alerta Aquí
+                    <Send size={14} /> {testingNotification ? 'Enviando...' : 'Probar Push 2do Plano'}
                   </button>
+
+                  {pushSubscribed && (
+                    <button
+                      type="button"
+                      onClick={handleDisableBackgroundPush}
+                      className="btn btn-sm btn-outline"
+                      style={{ borderColor: 'var(--danger)', color: 'var(--danger)' }}
+                    >
+                      Desactivar Aquí
+                    </button>
+                  )}
 
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', color: '#FFF', cursor: 'pointer', marginLeft: '0.25rem' }}>
                     <input

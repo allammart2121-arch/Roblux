@@ -11,6 +11,7 @@ class LocalDB {
       products: [],
       orders: [],
       transactions: [],
+      pushSubscriptions: [],
       settings: {
         usdtRate: 792.00,
         robuxUnitPrice: 0.01,
@@ -47,6 +48,7 @@ class LocalDB {
           this.data = {
             ...this.data,
             ...parsed,
+            pushSubscriptions: Array.isArray(parsed.pushSubscriptions) ? parsed.pushSubscriptions : [],
             settings: { ...this.data.settings, ...(parsed.settings || {}) }
           };
         } else {
@@ -273,6 +275,46 @@ class LocalDB {
 
   getTransactionsByUserId(userId) {
     return this.data.transactions.filter(t => t.userId === userId);
+  }
+
+  // Web Push Subscriptions (Admin background notifications)
+  getPushSubscriptions() {
+    if (!Array.isArray(this.data.pushSubscriptions)) {
+      this.data.pushSubscriptions = [];
+    }
+    return this.data.pushSubscriptions;
+  }
+
+  savePushSubscription(subscription) {
+    if (!subscription || !subscription.endpoint) return null;
+    const list = this.getPushSubscriptions();
+    const existingIdx = list.findIndex(s => s.endpoint === subscription.endpoint);
+    const record = {
+      endpoint: subscription.endpoint,
+      expirationTime: subscription.expirationTime || null,
+      keys: subscription.keys || {},
+      userAgent: subscription.userAgent || '',
+      updatedAt: new Date().toISOString()
+    };
+    if (existingIdx !== -1) {
+      list[existingIdx] = record;
+    } else {
+      list.push(record);
+    }
+    this.save();
+    return record;
+  }
+
+  removePushSubscription(endpoint) {
+    if (!endpoint) return false;
+    const list = this.getPushSubscriptions();
+    const next = list.filter(s => s.endpoint !== endpoint);
+    if (next.length !== list.length) {
+      this.data.pushSubscriptions = next;
+      this.save();
+      return true;
+    }
+    return false;
   }
 }
 

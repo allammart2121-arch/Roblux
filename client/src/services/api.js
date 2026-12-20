@@ -147,6 +147,32 @@ export const apiService = {
     return handleResponse(res);
   },
 
+  async getAdminPushPublicKey() {
+    const res = await fetch(`${API_BASE_URL}/admin/push/public-key`, {
+      headers: getHeaders(),
+      cache: 'no-store'
+    });
+    return handleResponse(res);
+  },
+
+  async subscribeAdminPush(subscription) {
+    const res = await fetch(`${API_BASE_URL}/admin/push/subscribe`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ subscription })
+    });
+    return handleResponse(res);
+  },
+
+  async unsubscribeAdminPush(endpoint) {
+    const res = await fetch(`${API_BASE_URL}/admin/push/unsubscribe`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ endpoint })
+    });
+    return handleResponse(res);
+  },
+
   async testAdminNotification(payload = {}) {
     const res = await fetch(`${API_BASE_URL}/admin/notifications/test`, {
       method: 'POST',
