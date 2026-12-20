@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Gift, ShieldCheck } from 'lucide-react';
+import { Gift, ShieldCheck, MessageCircle } from 'lucide-react';
 import { apiService } from '../services/api';
 import ProductCard from '../components/ProductCard';
 
@@ -199,6 +199,27 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
           }}>
             <ShieldCheck size={14} color="var(--primary)" />
             <span>Pago Móvil y Transferencia Bancaria • Tasa BCV • Código Gift Card Digital</span>
+          </div>
+
+          <div style={{ marginTop: '0.9rem', display: 'flex', justifyContent: 'center' }}>
+            <a
+              href="https://whatsapp.com/channel/0029VbESOem0QeagTZFDty1o"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-sm"
+              style={{
+                background: 'linear-gradient(135deg, #25D366 0%, #128C7E 100%)',
+                color: '#FFF',
+                fontWeight: 800,
+                borderRadius: '999px',
+                padding: '0.52rem 1.15rem',
+                boxShadow: '0 4px 18px rgba(37, 211, 102, 0.38)',
+                fontSize: '0.84rem'
+              }}
+            >
+              <MessageCircle size={16} />
+              Canal de WhatsApp
+            </a>
           </div>
 
         </div>

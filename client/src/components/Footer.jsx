@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShieldCheck, Gift, Lock, Receipt } from 'lucide-react';
+import { ShieldCheck, Gift, Lock, Receipt, MessageCircle } from 'lucide-react';
 
 export default function Footer() {
   return (
@@ -84,9 +84,29 @@ export default function Footer() {
             ROBUX SHOP © 2026 - Todos los derechos reservados.
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <Lock size={14} color="var(--success)" />
-            <span>Conexión Encriptada SSL</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', flexWrap: 'wrap' }}>
+            <a
+              href="https://whatsapp.com/channel/0029VbESOem0QeagTZFDty1o"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-sm"
+              style={{
+                background: 'linear-gradient(135deg, #25D366 0%, #128C7E 100%)',
+                color: '#FFF',
+                fontWeight: 800,
+                borderRadius: '999px',
+                padding: '0.38rem 0.9rem',
+                fontSize: '0.78rem'
+              }}
+            >
+              <MessageCircle size={14} />
+              Canal de WhatsApp
+            </a>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <Lock size={14} color="var(--success)" />
+              <span>Conexión Encriptada SSL</span>
+            </div>
           </div>
         </div>
 
