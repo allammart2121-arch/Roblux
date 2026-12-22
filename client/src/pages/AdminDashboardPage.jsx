@@ -532,6 +532,60 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleToggleOutOfStock = async (product) => {
+    const isCurrentlyOut = (parseInt(product.stock, 10) || 0) <= 0;
+    const nextStock = isCurrentlyOut ? 99 : 0;
+    setSavingInlineId(product.id);
+    try {
+      const res = await apiService.updateProduct(product.id, { stock: nextStock });
+      if (res.success) {
+        setInlineEdits(prev => ({
+          ...prev,
+          [product.id]: {
+            ...(prev[product.id] || {}),
+            stock: String(nextStock)
+          }
+        }));
+        showToast(
+          nextStock === 0
+            ? `🚫 "${product.title}" marcada como AGOTADA.`
+            : `✅ "${product.title}" activada nuevamente (disponible).`
+        );
+        fetchAdminData(false);
+      }
+    } catch (err) {
+      showToast(err.message || 'Error al cambiar disponibilidad.', 'error');
+    } finally {
+      setSavingInlineId(null);
+    }
+  };
+
+  const handleBulkToggleOutOfStock = async (items, markAsOut) => {
+    if (!items || items.length === 0) return;
+    const actionLabel = markAsOut ? 'marcar como AGOTADAS' : 'activar como DISPONIBLES';
+    if (!window.confirm(`¿Deseas ${actionLabel} las ${items.length} Gift Cards mostradas?`)) return;
+
+    const nextStock = markAsOut ? 0 : 99;
+    try {
+      await Promise.all(items.map(p => apiService.updateProduct(p.id, { stock: nextStock })));
+      setInlineEdits(prev => {
+        const next = { ...prev };
+        items.forEach(p => {
+          next[p.id] = { ...(next[p.id] || {}), stock: String(nextStock) };
+        });
+        return next;
+      });
+      showToast(
+        markAsOut
+          ? `🚫 ${items.length} Gift Cards marcadas como AGOTADAS.`
+          : `✅ ${items.length} Gift Cards activadas nuevamente.`
+      );
+      fetchAdminData(false);
+    } catch (err) {
+      showToast(err.message || 'Error al actualizar disponibilidad masiva.', 'error');
+    }
+  };
+
   // Handlers for Products
   const handleDeleteProduct = async (id, title) => {
     if (!window.confirm(`¿Estás seguro de eliminar "${title}" del catálogo?`)) return;
@@ -1531,27 +1585,50 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Filter Tabs: Roblox / PlayStation / Todos */}
-          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-            <button
-              onClick={() => setCatalogFilter('Roblox')}
-              className={`btn btn-sm ${catalogFilter === 'Roblox' ? 'btn-primary' : 'btn-outline'}`}
-            >
-              Catálogo Roblox ({rbxCount})
-            </button>
-            <button
-              onClick={() => setCatalogFilter('PlayStation')}
-              className={`btn btn-sm ${catalogFilter === 'PlayStation' ? 'btn-primary' : 'btn-outline'}`}
-              style={catalogFilter === 'PlayStation' ? { background: 'linear-gradient(135deg, #00439C 0%, #0070D1 100%)', color: '#FFF' } : undefined}
-            >
-              Catálogo PlayStation ({psCount})
-            </button>
-            <button
-              onClick={() => setCatalogFilter('Todos')}
-              className={`btn btn-sm ${catalogFilter === 'Todos' ? 'btn-primary' : 'btn-outline'}`}
-            >
-              Todos ({products.length})
-            </button>
+          {/* Filter Tabs & Bulk Out-of-Stock Controls */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button
+                onClick={() => setCatalogFilter('Roblox')}
+                className={`btn btn-sm ${catalogFilter === 'Roblox' ? 'btn-primary' : 'btn-outline'}`}
+              >
+                Catálogo Roblox ({rbxCount})
+              </button>
+              <button
+                onClick={() => setCatalogFilter('PlayStation')}
+                className={`btn btn-sm ${catalogFilter === 'PlayStation' ? 'btn-primary' : 'btn-outline'}`}
+                style={catalogFilter === 'PlayStation' ? { background: 'linear-gradient(135deg, #00439C 0%, #0070D1 100%)', color: '#FFF' } : undefined}
+              >
+                Catálogo PlayStation ({psCount})
+              </button>
+              <button
+                onClick={() => setCatalogFilter('Todos')}
+                className={`btn btn-sm ${catalogFilter === 'Todos' ? 'btn-primary' : 'btn-outline'}`}
+              >
+                Todos ({products.length})
+              </button>
+            </div>
+
+            {filteredAdminProducts.length > 0 && (
+              <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => handleBulkToggleOutOfStock(filteredAdminProducts, true)}
+                  className="btn btn-outline btn-sm"
+                  style={{ borderColor: 'var(--danger)', color: 'var(--danger)' }}
+                >
+                  <XCircle size={14} /> Agotar Todas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleBulkToggleOutOfStock(filteredAdminProducts, false)}
+                  className="btn btn-outline btn-sm"
+                  style={{ borderColor: 'var(--success)', color: 'var(--success)' }}
+                >
+                  <CheckCircle2 size={14} /> Activar Todas
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="glass-card" style={{ padding: '1.5rem', overflowX: 'auto' }}>
@@ -1577,7 +1654,7 @@ export default function AdminDashboardPage() {
                     <th style={{ padding: '0.85rem' }}>Valor (R$ / USD)</th>
                     <th style={{ padding: '0.85rem' }}>Precio Exacto (Bs.)</th>
                     <th style={{ padding: '0.85rem' }}>Stock</th>
-                    <th style={{ padding: '0.85rem' }}>Etiqueta</th>
+                    <th style={{ padding: '0.85rem' }}>Disponibilidad</th>
                     <th style={{ padding: '0.85rem', textAlign: 'right' }}>Acciones</th>
                   </tr>
                 </thead>
@@ -1688,7 +1765,27 @@ export default function AdminDashboardPage() {
                         </td>
 
                         <td style={{ padding: '0.85rem' }}>
-                          {p.badge ? <span className="badge badge-gold">{p.badge}</span> : <span style={{ color: 'var(--text-dim)', fontSize: '0.78rem' }}>—</span>}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                            {(parseInt(p.stock, 10) || 0) <= 0 ? (
+                              <span className="badge badge-red">AGOTADA</span>
+                            ) : (
+                              <span className="badge badge-green">DISPONIBLE</span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleToggleOutOfStock(p)}
+                              disabled={savingInlineId === p.id}
+                              className="btn btn-outline btn-sm"
+                              style={{
+                                padding: '0.24rem 0.55rem',
+                                fontSize: '0.72rem',
+                                borderColor: (parseInt(p.stock, 10) || 0) <= 0 ? 'var(--success)' : 'var(--danger)',
+                                color: (parseInt(p.stock, 10) || 0) <= 0 ? 'var(--success)' : 'var(--danger)'
+                              }}
+                            >
+                              {(parseInt(p.stock, 10) || 0) <= 0 ? 'Activar' : 'Poner Agotada'}
+                            </button>
+                          </div>
                         </td>
 
                         <td style={{ padding: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>

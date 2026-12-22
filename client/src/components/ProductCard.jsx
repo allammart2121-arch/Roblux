@@ -103,8 +103,25 @@ export default function ProductCard({ product, usdtRate = 792 }) {
           : 'linear-gradient(160deg, rgba(16, 30, 46, 0.94) 0%, rgba(10, 18, 28, 0.98) 100%)'
       }}
     >
-      {/* Badge Ribbon (e.g. Más vendido) */}
-      {product.badge && (
+      {/* Badge Ribbon (AGOTADA overrides when out of stock) */}
+      {isOutOfStock ? (
+        <div className="product-card-badge" style={{ position: 'absolute', top: '7px', right: '7px', zIndex: 10 }}>
+          <span style={{
+            display: 'inline-block',
+            background: 'linear-gradient(135deg, #EF4444 0%, #B91C1C 100%)',
+            color: '#FFF',
+            fontWeight: 900,
+            fontSize: '0.62rem',
+            padding: '0.18rem 0.55rem',
+            borderRadius: '999px',
+            boxShadow: '0 2px 10px rgba(239, 68, 68, 0.5)',
+            letterSpacing: '0.04em',
+            whiteSpace: 'nowrap'
+          }}>
+            AGOTADA
+          </span>
+        </div>
+      ) : product.badge ? (
         <div className="product-card-badge" style={{ position: 'absolute', top: '7px', right: '7px', zIndex: 10 }}>
           <span style={{
             display: 'inline-block',
@@ -121,7 +138,7 @@ export default function ProductCard({ product, usdtRate = 792 }) {
             {product.badge}
           </span>
         </div>
-      )}
+      ) : null}
 
       {/* Compact Visual Header */}
       <div
@@ -130,6 +147,7 @@ export default function ProductCard({ product, usdtRate = 792 }) {
           width: '100%',
           position: 'relative',
           overflow: 'hidden',
+          filter: isOutOfStock ? 'grayscale(0.75) brightness(0.75)' : 'none',
           background: isPlayStation
             ? 'linear-gradient(135deg, #002366 0%, #0047AB 55%, #0070D1 100%)'
             : 'linear-gradient(135deg, #0D1F33 0%, #1B3B54 58%, #0C1A28 100%)',
@@ -196,7 +214,7 @@ export default function ProductCard({ product, usdtRate = 792 }) {
             className={`catalog-add-btn ${isOutOfStock ? 'is-disabled' : isPlayStation ? 'is-ps' : 'is-rbx'}`}
           >
             <ShoppingCart size={13} />
-            <span>{isOutOfStock ? 'Agotado' : 'Añadir'}</span>
+            <span>{isOutOfStock ? 'Agotada' : 'Añadir'}</span>
           </button>
         </div>
       </div>

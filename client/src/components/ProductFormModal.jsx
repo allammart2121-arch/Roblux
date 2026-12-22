@@ -447,6 +447,14 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
                 onChange={(e) => setStock(e.target.value)}
                 required
               />
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.4rem', fontSize: '0.75rem', color: parseInt(stock, 10) === 0 ? '#FCA5A5' : 'var(--text-muted)', cursor: 'pointer', fontWeight: 700 }}>
+                <input
+                  type="checkbox"
+                  checked={(parseInt(stock, 10) || 0) <= 0}
+                  onChange={(e) => setStock(e.target.checked ? '0' : '99')}
+                />
+                Marcar como Agotada
+              </label>
             </div>
 
             <div>
