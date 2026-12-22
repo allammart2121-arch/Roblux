@@ -9,7 +9,7 @@ import ProductFormModal from '../components/ProductFormModal';
 import { formatBs } from '../utils/formatBs';
 
 export default function AdminDashboardPage() {
-  const { user, showToast, refreshBalance } = useAuth();
+  const { user, logout, showToast, refreshBalance } = useAuth();
   
   const [activeTab, setActiveTab] = useState('summary'); // 'summary' | 'products' | 'orders' | 'deposits' | 'users' | 'settings'
   const [stats, setStats] = useState(null);
@@ -324,12 +324,23 @@ export default function AdminDashboardPage() {
         .catch(() => {});
     }
 
-    // Auto refresh every 6 seconds to notify immediately while open
+    // Auto refresh every 6 seconds and on window focus so new orders & users always appear immediately
     const interval = setInterval(() => {
       fetchAdminData(false);
     }, 6000);
-    return () => clearInterval(interval);
+    const onFocus = () => fetchAdminData(false);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
+
+  useEffect(() => {
+    if (activeTab === 'orders' || activeTab === 'users' || activeTab === 'summary') {
+      fetchAdminData(false);
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     const pendingCount = orders.filter(o => o.status === 'Pendiente' || o.status === 'Procesando').length;
@@ -340,31 +351,50 @@ export default function AdminDashboardPage() {
 
   const fetchAdminData = async (isInitial = false) => {
     try {
-      const statsRes = await apiService.getAdminStats();
-      if (statsRes.success) setStats(statsRes.stats);
+      const results = await Promise.allSettled([
+        apiService.getAdminStats(),
+        isInitial ? apiService.getAdminSettings() : Promise.resolve(null),
+        apiService.getProducts(),
+        apiService.getAdminOrders(),
+        apiService.getAdminTransactions(),
+        apiService.getAdminUsers()
+      ]);
 
-      if (isInitial) {
-        const settingsRes = await apiService.getAdminSettings();
-        if (settingsRes.success && settingsRes.settings) {
-          setSiteSettings(prev => ({ ...prev, ...settingsRes.settings }));
-          const r = String(settingsRes.settings.usdtRate || '792.00');
-          setQuickRate(r);
-          localStorage.setItem('cached_usdt_rate', r);
-          if (settingsRes.settings.robuxUnitPrice !== undefined) {
-            localStorage.setItem('cached_robux_unit_price', String(settingsRes.settings.robuxUnitPrice));
-          }
-          if (settingsRes.settings.robuxExtraFee !== undefined) {
-            localStorage.setItem('cached_robux_extra_fee', String(settingsRes.settings.robuxExtraFee));
-          }
+      // If admin session expired or token was invalidated, log out cleanly to re-authenticate
+      const authFailure = results.find(
+        r => r.status === 'rejected' && (r.reason?.status === 401 || r.reason?.status === 403)
+      );
+      if (authFailure) {
+        showToast('Tu sesión de administrador expiró. Inicia sesión nuevamente.', 'error');
+        logout();
+        return;
+      }
+
+      const [statsR, settingsR, prodR, orderR, txR, userR] = results;
+
+      if (statsR.status === 'fulfilled' && statsR.value?.success) {
+        setStats(statsR.value.stats);
+      }
+
+      if (isInitial && settingsR.status === 'fulfilled' && settingsR.value?.success && settingsR.value.settings) {
+        const s = settingsR.value.settings;
+        setSiteSettings(prev => ({ ...prev, ...s }));
+        const r = String(s.usdtRate || '792.00');
+        setQuickRate(r);
+        localStorage.setItem('cached_usdt_rate', r);
+        if (s.robuxUnitPrice !== undefined) {
+          localStorage.setItem('cached_robux_unit_price', String(s.robuxUnitPrice));
+        }
+        if (s.robuxExtraFee !== undefined) {
+          localStorage.setItem('cached_robux_extra_fee', String(s.robuxExtraFee));
         }
       }
 
-      const prodRes = await apiService.getProducts();
-      if (prodRes.success) {
-        setProducts(prodRes.products);
+      if (prodR.status === 'fulfilled' && prodR.value?.success) {
+        setProducts(prodR.value.products);
         setInlineEdits(prev => {
           const next = { ...prev };
-          prodRes.products.forEach(p => {
+          prodR.value.products.forEach(p => {
             if (!next[p.id]) {
               const rateFallback = parseFloat(localStorage.getItem('cached_usdt_rate') || '792') || 792;
               const existingBs = p.priceBs && parseFloat(p.priceBs) > 0
@@ -382,10 +412,9 @@ export default function AdminDashboardPage() {
         });
       }
 
-      const orderRes = await apiService.getAdminOrders();
-      if (orderRes.success) {
-        setOrders(orderRes.orders);
-        const pendingNow = orderRes.orders.filter(o => o.status === 'Pendiente' || o.status === 'Procesando');
+      if (orderR.status === 'fulfilled' && orderR.value?.success) {
+        setOrders(orderR.value.orders);
+        const pendingNow = orderR.value.orders.filter(o => o.status === 'Pendiente' || o.status === 'Procesando');
         const currentIds = new Set(pendingNow.map(o => o.id));
 
         if (seenPendingOrderIdsRef.current !== null) {
@@ -409,11 +438,13 @@ export default function AdminDashboardPage() {
         seenPendingOrderIdsRef.current = currentIds;
       }
 
-      const txRes = await apiService.getAdminTransactions();
-      if (txRes.success) setTransactions(txRes.transactions.filter(t => t.type === 'deposit'));
+      if (txR.status === 'fulfilled' && txR.value?.success) {
+        setTransactions(txR.value.transactions.filter(t => t.type === 'deposit'));
+      }
 
-      const userRes = await apiService.getAdminUsers();
-      if (userRes.success) setUsersList(userRes.users);
+      if (userR.status === 'fulfilled' && userR.value?.success) {
+        setUsersList(userR.value.users);
+      }
     } catch (err) {
       console.error('Error fetching admin data:', err);
     } finally {
@@ -2053,10 +2084,10 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* --- TAB 5: USERS MANAGEMENT & MANUAL BALANCE ADJUSTMENT --- */}
+      {/* --- TAB 5: USERS MANAGEMENT --- */}
       {activeTab === 'users' && (
         <div>
-          <h3 style={{ fontSize: '1.2rem', color: '#FFF', marginBottom: '1.5rem' }}>Usuarios Registrados y Control de Saldo</h3>
+          <h3 style={{ fontSize: '1.2rem', color: '#FFF', marginBottom: '1.5rem' }}>Usuarios Registrados ({usersList.length})</h3>
 
           <div className="glass-card" style={{ padding: '1.5rem', overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.88rem' }}>
@@ -2064,37 +2095,22 @@ export default function AdminDashboardPage() {
                 <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>
                   <th style={{ padding: '0.85rem' }}>Usuario</th>
                   <th style={{ padding: '0.85rem' }}>WhatsApp / Correo</th>
-                  <th style={{ padding: '0.85rem' }}>User Roblox</th>
-                  <th style={{ padding: '0.85rem' }}>Saldo Billetera</th>
+                  <th style={{ padding: '0.85rem' }}>Fecha de Registro</th>
                   <th style={{ padding: '0.85rem' }}>Rol</th>
-                  <th style={{ padding: '0.85rem', textAlign: 'right' }}>Ajustar Saldo</th>
                 </tr>
               </thead>
               <tbody>
                 {usersList.map(u => (
                   <tr key={u.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                     <td style={{ padding: '0.85rem', fontWeight: 700, color: '#FFF' }}>{u.username}</td>
-                    <td style={{ padding: '0.85rem', color: 'var(--text-muted)' }}>{u.whatsapp || u.email || 'N/A'}</td>
-                    <td style={{ padding: '0.85rem', color: 'var(--primary)' }}>{u.robloxUsername || u.username}</td>
-                    <td style={{ padding: '0.85rem', fontWeight: 800, color: 'var(--success)' }}>
-                      ${parseFloat(u.walletBalance || 0).toFixed(2)}
+                    <td style={{ padding: '0.85rem', color: 'var(--primary)', fontWeight: 600 }}>{u.whatsapp || u.email || 'N/A'}</td>
+                    <td style={{ padding: '0.85rem', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                      {u.createdAt ? new Date(u.createdAt).toLocaleString() : '—'}
                     </td>
                     <td style={{ padding: '0.85rem' }}>
-                      <span className={`badge ${u.role === 'admin' ? 'badge-purple' : 'badge-cyan'}`}>
+                      <span className={`badge ${u.role === 'admin' ? 'badge-purple' : 'badge-primary'}`}>
                         {u.role ? u.role.toUpperCase() : 'USER'}
                       </span>
-                    </td>
-                    <td style={{ padding: '0.85rem', textAlign: 'right' }}>
-                      <button
-                        onClick={() => {
-                          setSelectedUser(u);
-                          setBalanceAmount('10.00');
-                        }}
-                        className="btn btn-gold btn-sm"
-                        style={{ padding: '0.35rem 0.65rem' }}
-                      >
-                        <DollarSign size={14} /> Modificar Saldo
-                      </button>
                     </td>
                   </tr>
                 ))}

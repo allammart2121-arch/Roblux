@@ -1,7 +1,14 @@
 const API_BASE_URL = '/api';
 
+export function getAuthTokenKey() {
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
+    return 'roblox_admin_token';
+  }
+  return 'roblox_token';
+}
+
 function getHeaders() {
-  const token = localStorage.getItem('roblox_token');
+  const token = localStorage.getItem(getAuthTokenKey());
   return {
     'Content-Type': 'application/json',
     ...(token ? { 'Authorization': `Bearer ${token}` } : {})
@@ -11,7 +18,9 @@ function getHeaders() {
 async function handleResponse(response) {
   const data = await response.json();
   if (!response.ok) {
-    throw new Error(data.error || 'Error al comunicarse con el servidor.');
+    const err = new Error(data.error || 'Error al comunicarse con el servidor.');
+    err.status = response.status;
+    throw err;
   }
   return data;
 }
@@ -43,8 +52,9 @@ export const apiService = {
   },
 
   async getProfile() {
-    const res = await fetch(`${API_BASE_URL}/auth/me`, {
-      headers: getHeaders()
+    const res = await fetch(`${API_BASE_URL}/auth/me?_t=${Date.now()}`, {
+      headers: getHeaders(),
+      cache: 'no-store'
     });
     return handleResponse(res);
   },
@@ -124,14 +134,15 @@ export const apiService = {
 
   // --- ADMIN METHODS ---
   async getAdminStats() {
-    const res = await fetch(`${API_BASE_URL}/admin/stats`, {
-      headers: getHeaders()
+    const res = await fetch(`${API_BASE_URL}/admin/stats?_t=${Date.now()}`, {
+      headers: getHeaders(),
+      cache: 'no-store'
     });
     return handleResponse(res);
   },
 
   async getAdminSettings() {
-    const res = await fetch(`${API_BASE_URL}/admin/settings`, {
+    const res = await fetch(`${API_BASE_URL}/admin/settings?_t=${Date.now()}`, {
       headers: getHeaders(),
       cache: 'no-store'
     });
@@ -183,8 +194,9 @@ export const apiService = {
   },
 
   async getAdminUsers() {
-    const res = await fetch(`${API_BASE_URL}/admin/users`, {
-      headers: getHeaders()
+    const res = await fetch(`${API_BASE_URL}/admin/users?_t=${Date.now()}`, {
+      headers: getHeaders(),
+      cache: 'no-store'
     });
     return handleResponse(res);
   },
@@ -225,8 +237,9 @@ export const apiService = {
   },
 
   async getAdminOrders() {
-    const res = await fetch(`${API_BASE_URL}/admin/orders`, {
-      headers: getHeaders()
+    const res = await fetch(`${API_BASE_URL}/admin/orders?_t=${Date.now()}`, {
+      headers: getHeaders(),
+      cache: 'no-store'
     });
     return handleResponse(res);
   },
@@ -241,8 +254,9 @@ export const apiService = {
   },
 
   async getAdminTransactions() {
-    const res = await fetch(`${API_BASE_URL}/admin/transactions`, {
-      headers: getHeaders()
+    const res = await fetch(`${API_BASE_URL}/admin/transactions?_t=${Date.now()}`, {
+      headers: getHeaders(),
+      cache: 'no-store'
     });
     return handleResponse(res);
   },

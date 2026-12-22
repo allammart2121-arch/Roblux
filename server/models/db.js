@@ -81,9 +81,11 @@ class LocalDB {
     return this.data.settings;
   }
 
-  // Users
+  // Users (newest first)
   getAllUsers() {
-    return this.data.users.map(({ passwordHash, ...safeUser }) => safeUser);
+    return [...this.data.users]
+      .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+      .map(({ passwordHash, ...safeUser }) => safeUser);
   }
 
   findUserByEmail(email) {
@@ -231,7 +233,7 @@ class LocalDB {
   }
 
   getAllOrders() {
-    return this.data.orders;
+    return [...this.data.orders].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   }
 
   updateOrderStatus(orderId, status, extraFields = {}) {

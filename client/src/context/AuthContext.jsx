@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { apiService } from '../services/api';
+import { apiService, getAuthTokenKey } from '../services/api';
 
 const AuthContext = createContext();
 
@@ -16,7 +16,8 @@ export const AuthProvider = ({ children }) => {
   };
 
   const loadUser = async () => {
-    const token = localStorage.getItem('roblox_token');
+    const tokenKey = getAuthTokenKey();
+    const token = localStorage.getItem(tokenKey);
     if (!token) {
       setLoading(false);
       return;
@@ -27,12 +28,12 @@ export const AuthProvider = ({ children }) => {
       if (data.success) {
         setUser(data.user);
       } else {
-        localStorage.removeItem('roblox_token');
+        localStorage.removeItem(tokenKey);
         setUser(null);
       }
     } catch (err) {
       console.error('Failed to load user profile:', err);
-      localStorage.removeItem('roblox_token');
+      localStorage.removeItem(tokenKey);
       setUser(null);
     } finally {
       setLoading(false);
@@ -40,7 +41,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const refreshBalance = async () => {
-    const token = localStorage.getItem('roblox_token');
+    const token = localStorage.getItem(getAuthTokenKey());
     if (!token) return;
     try {
       const data = await apiService.getWalletBalance();
@@ -61,16 +62,16 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     loadUser();
 
-    // Auto-refresh balance every 5 seconds without freezing
+    // Auto-refresh balance every 10 seconds without freezing
     const interval = setInterval(() => {
-      const token = localStorage.getItem('roblox_token');
+      const token = localStorage.getItem(getAuthTokenKey());
       if (token) {
         refreshBalance();
       }
-    }, 5000);
+    }, 10000);
 
     const handleFocus = () => {
-      const token = localStorage.getItem('roblox_token');
+      const token = localStorage.getItem(getAuthTokenKey());
       if (token) {
         refreshBalance();
       }
@@ -86,7 +87,7 @@ export const AuthProvider = ({ children }) => {
   const login = async (credentials) => {
     const data = await apiService.login(credentials);
     if (data.success) {
-      localStorage.setItem('roblox_token', data.token);
+      localStorage.setItem(getAuthTokenKey(), data.token);
       setUser(data.user);
       setAuthModal(null);
       showToast(data.message || '¡Bienvenido de nuevo!');
@@ -97,7 +98,7 @@ export const AuthProvider = ({ children }) => {
   const register = async (userData) => {
     const data = await apiService.register(userData);
     if (data.success) {
-      localStorage.setItem('roblox_token', data.token);
+      localStorage.setItem(getAuthTokenKey(), data.token);
       setUser(data.user);
       setAuthModal(null);
       showToast(data.message || '¡Cuenta creada exitosamente!');
@@ -106,7 +107,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem('roblox_token');
+    localStorage.removeItem(getAuthTokenKey());
     setUser(null);
     showToast('Has cerrado sesión correctamente.', 'success');
   };
