@@ -890,76 +890,43 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* --- TAB 1: SUMMARY KPI --- */}
-      {activeTab === 'summary' && stats && (
+      {activeTab === 'summary' && stats && (() => {
+        const rateFallback = parseFloat(siteSettings.usdtRate) || 792;
+        const totalRevenueBs = orders.reduce((sum, o) => {
+          const valBs = o.totalAmountBs && o.totalAmountBs > 0
+            ? Number(o.totalAmountBs)
+            : Number(((o.totalAmount || 0) * rateFallback).toFixed(2));
+          return sum + valBs;
+        }, 0);
+
+        return (
         <div>
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: '1.5rem',
-            marginBottom: '2.5rem'
+            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+            gap: '1.25rem',
+            marginBottom: '2rem'
           }}>
             <div className="glass-card" style={{ padding: '1.5rem' }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>Ventas Totales ($ USD)</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--primary)' }}>${stats.totalRevenue.toFixed(2)}</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>Ventas Totales (Bs)</div>
+              <div style={{ fontSize: '1.85rem', fontWeight: 900, color: 'var(--accent-gold)' }}>{formatBs(totalRevenueBs)}</div>
             </div>
 
             <div className="glass-card" style={{ padding: '1.5rem' }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>Depósitos Aprobados</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--success)' }}>${stats.totalDepositsApproved.toFixed(2)}</div>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>Pedidos Pendientes por PIN</div>
+              <div style={{ fontSize: '1.85rem', fontWeight: 900, color: pendingOrdersList.length > 0 ? 'var(--warning)' : 'var(--success)' }}>
+                {pendingOrdersList.length}
+              </div>
             </div>
 
             <div className="glass-card" style={{ padding: '1.5rem' }}>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>Total Órdenes Registradas</div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#FFF' }}>{stats.totalOrdersCount}</div>
+              <div style={{ fontSize: '1.85rem', fontWeight: 900, color: '#FFF' }}>{orders.length}</div>
             </div>
 
-            <div className="glass-card" style={{
-              padding: '1.5rem',
-              border: '1px solid rgba(251, 191, 36, 0.35)',
-              boxShadow: '0 0 18px rgba(251, 191, 36, 0.12)',
-              gridColumn: 'span 1'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.5rem' }}>
-                <DollarSign size={15} color="var(--accent-gold)" />
-                <div style={{ fontSize: '0.78rem', color: 'var(--accent-gold)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Tasa del Día (Bs/$)
-                </div>
-              </div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--accent-gold)', marginBottom: '0.75rem' }}>
-                {siteSettings.usdtRate} <span style={{ fontSize: '0.85rem' }}>Bs/$</span>
-              </div>
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="1"
-                  className="input-field"
-                  style={{ flex: 1, padding: '0.45rem 0.65rem', fontSize: '0.95rem', fontWeight: 700 }}
-                  placeholder="Ej: 792"
-                  value={quickRate}
-                  onChange={(e) => {
-                    setQuickRate(e.target.value);
-                    setSiteSettings(prev => ({ ...prev, usdtRate: e.target.value }));
-                  }}
-                  onKeyDown={(e) => { if (e.key === 'Enter') handleQuickSaveRate(); }}
-                />
-                <button
-                  onClick={handleQuickSaveRate}
-                  disabled={savingRate}
-                  className="btn btn-primary btn-sm"
-                  style={{
-                    background: 'linear-gradient(135deg, #FBBF24 0%, #D97706 100%)',
-                    color: '#000',
-                    fontWeight: 800,
-                    borderRadius: '8px',
-                    whiteSpace: 'nowrap',
-                    padding: '0.45rem 0.85rem'
-                  }}
-                >
-                  <Save size={14} />
-                  {savingRate ? '...' : 'Guardar'}
-                </button>
-              </div>
+            <div className="glass-card" style={{ padding: '1.5rem' }}>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>Usuarios Registrados</div>
+              <div style={{ fontSize: '1.85rem', fontWeight: 900, color: 'var(--primary)' }}>{usersList.length}</div>
             </div>
           </div>
 
@@ -1004,7 +971,8 @@ export default function AdminDashboardPage() {
             )}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* --- TAB 4: DEPOSITS REVIEW (APROBAR / RECHAZAR RECARGAS) --- */}
       {activeTab === 'deposits' && (
@@ -1186,7 +1154,7 @@ export default function AdminDashboardPage() {
             <div>
               <h3 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#FFF' }}>⚙️ Configuración del Sitio y Métodos de Pago</h3>
               <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                Configura la tasa del día, datos de bancos, direcciones crypto y parámetros generales de la plataforma.
+                Configura las notificaciones, datos de Pago Móvil y el mensaje del banner principal.
               </p>
             </div>
           </div>
@@ -1339,73 +1307,6 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            {/* Section 1: Tasa del Día & Precio de Robux */}
-            <div className="glass-card" style={{ padding: '1.5rem' }}>
-              <h4 style={{ fontSize: '1.1rem', color: 'var(--accent-gold)', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <DollarSign size={20} /> Tasa de Cambio del Día y Precio de Calculadora Robux
-              </h4>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', alignItems: 'start' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>
-                    Tasa del Día (Bs / USD):
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    className="input-field"
-                    placeholder="792.00"
-                    value={siteSettings.usdtRate}
-                    onChange={(e) => {
-                      setSiteSettings({ ...siteSettings, usdtRate: e.target.value });
-                      setQuickRate(e.target.value);
-                    }}
-                    required
-                  />
-                  <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', marginTop: '0.25rem' }}>
-                    Convierte todos los precios USD a Bolívares.
-                  </div>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>
-                    Precio Base por cada Robux ($ USD):
-                  </label>
-                  <input
-                    type="number"
-                    step="0.001"
-                    min="0"
-                    className="input-field"
-                    placeholder="0.01"
-                    value={siteSettings.robuxUnitPrice ?? '0.01'}
-                    onChange={(e) => setSiteSettings({ ...siteSettings, robuxUnitPrice: e.target.value })}
-                    required
-                  />
-                  <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', marginTop: '0.25rem' }}>
-                    Por defecto: $0.01 por cada Robux.
-                  </div>
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.3rem' }}>
-                    Recargo Extra Fijo a Robux ($ USD):
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    className="input-field"
-                    placeholder="0.60"
-                    value={siteSettings.robuxExtraFee ?? '0.60'}
-                    onChange={(e) => setSiteSettings({ ...siteSettings, robuxExtraFee: e.target.value })}
-                    required
-                  />
-                  <div style={{ fontSize: '0.73rem', color: 'var(--text-dim)', marginTop: '0.25rem' }}>
-                    Monto adicional sumado al total de la calculadora (ej: $0.60).
-                  </div>
-                </div>
-              </div>
-            </div>
-
             {/* Section 2: Pago Móvil */}
             <div className="glass-card" style={{ padding: '1.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
@@ -1462,56 +1363,6 @@ export default function AdminDashboardPage() {
                   />
                 </div>
               </div>
-            </div>
-
-            {/* Section 3: Crypto USDT */}
-            <div className="glass-card" style={{ padding: '1.5rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                <h4 style={{ fontSize: '1.1rem', color: '#C084FC', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Wallet size={20} /> Configuración Criptomonedas (USDT TRC20)
-                </h4>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.82rem', color: '#FFF' }}>
-                  <input
-                    type="checkbox"
-                    checked={siteSettings.cryptoActive}
-                    onChange={(e) => setSiteSettings({ ...siteSettings, cryptoActive: e.target.checked })}
-                  />
-                  Canal Crypto USDT Activo
-                </label>
-              </div>
-
-              <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>
-                  Dirección de Billetera USDT TRC20:
-                </label>
-                <input
-                  type="text"
-                  className="input-field"
-                  placeholder="TYu8x9KP2mN4vLqW1zRsA6bC8dE9fG0hJ"
-                  value={siteSettings.usdtWalletAddress}
-                  onChange={(e) => setSiteSettings({ ...siteSettings, usdtWalletAddress: e.target.value })}
-                  style={{ fontFamily: 'monospace' }}
-                />
-              </div>
-            </div>
-
-            {/* Section 4: Tarjetas de Crédito */}
-            <div className="glass-card" style={{ padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <CreditCard size={20} color="var(--primary)" />
-                <div>
-                  <h4 style={{ fontSize: '1rem', color: '#FFF' }}>Pasarela de Tarjetas Visa / Mastercard</h4>
-                  <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Procesamiento directo simulado de tarjetas de crédito.</p>
-                </div>
-              </div>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.82rem', color: '#FFF' }}>
-                <input
-                  type="checkbox"
-                  checked={siteSettings.cardActive}
-                  onChange={(e) => setSiteSettings({ ...siteSettings, cardActive: e.target.checked })}
-                />
-                Canal Tarjetas Activo
-              </label>
             </div>
 
             {/* Section 5: Soporte & Banner del Sitio */}

@@ -318,9 +318,6 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
                 style={{ fontWeight: 800, fontSize: '1.05rem' }}
                 required
               />
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-                Ref. saldo: ~${previewUsd} USD (tasa {rateNum})
-              </div>
             </div>
           </div>
 
