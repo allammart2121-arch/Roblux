@@ -548,8 +548,7 @@ export default function AdminDashboardPage() {
         priceBs: newPriceBs,
         price: Number((newPriceBs / rateNum).toFixed(2)),
         robuxAmount: isPs ? 0 : (isNaN(newRobux) ? (product.robuxAmount || 0) : Math.max(0, newRobux)),
-        usdValue: isPs ? (isNaN(newUsdValue) ? (product.usdValue || 0) : Math.max(0, newUsdValue)) : 0,
-        stock: isNaN(newStock) ? product.stock : Math.max(0, newStock)
+        usdValue: isPs ? (isNaN(newUsdValue) ? (product.usdValue || 0) : Math.max(0, newUsdValue)) : 0
       };
       const res = await apiService.updateProduct(product.id, payload);
       if (res.success) {
@@ -1589,7 +1588,7 @@ export default function AdminDashboardPage() {
                 <Gift size={22} color="var(--primary)" /> Catálogo Roblox & PlayStation ({products.length})
               </h3>
               <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0.25rem 0 0 0' }}>
-                Edita precios exactos en Bolívares, stock o añade nuevos paquetes para Roblox o PlayStation.
+                Edita precios exactos en Bolívares, marca si está disponible o agotada, o añade nuevas Gift Cards.
               </p>
             </div>
 
@@ -1694,7 +1693,6 @@ export default function AdminDashboardPage() {
                     <th style={{ padding: '0.85rem' }}>Paquete</th>
                     <th style={{ padding: '0.85rem' }}>Valor (R$ / USD)</th>
                     <th style={{ padding: '0.85rem' }}>Precio Exacto (Bs.)</th>
-                    <th style={{ padding: '0.85rem' }}>Stock</th>
                     <th style={{ padding: '0.85rem' }}>Disponibilidad</th>
                     <th style={{ padding: '0.85rem', textAlign: 'right' }}>Acciones</th>
                   </tr>
@@ -1716,8 +1714,7 @@ export default function AdminDashboardPage() {
                       (isPs
                         ? String(p.usdValue || '') !== String(editState.usdValue || '')
                         : String(p.robuxAmount || '') !== String(editState.robuxAmount || '')) ||
-                      Number(currentBs) !== Number(parseFloat(editState.priceBs)) ||
-                      Number(p.stock) !== Number(parseInt(editState.stock, 10));
+                      Number(currentBs) !== Number(parseFloat(editState.priceBs));
 
                     return (
                       <tr key={p.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
@@ -1792,17 +1789,6 @@ export default function AdminDashboardPage() {
                               onChange={(e) => handleInlineFieldChange(p.id, 'priceBs', e.target.value)}
                             />
                           </div>
-                        </td>
-
-                        <td style={{ padding: '0.85rem' }}>
-                          <input
-                            type="number"
-                            min="0"
-                            className="input-field"
-                            style={{ width: '75px', padding: '0.35rem 0.55rem', fontWeight: 700 }}
-                            value={editState.stock}
-                            onChange={(e) => handleInlineFieldChange(p.id, 'stock', e.target.value)}
-                          />
                         </td>
 
                         <td style={{ padding: '0.85rem' }}>

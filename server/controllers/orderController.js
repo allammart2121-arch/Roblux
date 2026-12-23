@@ -41,10 +41,10 @@ exports.createOrder = async (req, res, next) => {
       }
 
       const qty = Math.max(1, parseInt(item.quantity, 10) || 1);
-      if (product.stock < qty) {
+      if ((parseInt(product.stock, 10) || 0) <= 0) {
         return res.status(400).json({
           success: false,
-          error: `Stock insuficiente para "${product.title}". Stock disponible: ${product.stock}`
+          error: `"${product.title}" está agotada por el momento.`
         });
       }
 
@@ -75,11 +75,6 @@ exports.createOrder = async (req, res, next) => {
 
     calculatedTotal = Number(calculatedTotal.toFixed(2));
     calculatedTotalBs = Number(calculatedTotalBs.toFixed(2));
-
-    // Deduct inventory stock for each item
-    for (const orderItem of orderItems) {
-      db.updateProductStock(orderItem.productId, orderItem.quantity);
-    }
 
     const orderId = 'ORD-' + Math.floor(100000 + Math.random() * 900000);
 

@@ -442,25 +442,26 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
             <div>
               <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>
-                Stock Disponible:
+                Disponibilidad:
               </label>
-              <input
-                type="number"
-                min="0"
-                className="input-field"
-                placeholder="99"
-                value={stock}
-                onChange={(e) => setStock(e.target.value)}
-                required
-              />
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.4rem', fontSize: '0.75rem', color: parseInt(stock, 10) === 0 ? '#FCA5A5' : 'var(--text-muted)', cursor: 'pointer', fontWeight: 700 }}>
-                <input
-                  type="checkbox"
-                  checked={(parseInt(stock, 10) || 0) <= 0}
-                  onChange={(e) => setStock(e.target.checked ? '0' : '99')}
-                />
-                Marcar como Agotada
-              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setStock('99')}
+                  className={`btn btn-sm ${(parseInt(stock, 10) || 0) > 0 ? 'btn-primary' : 'btn-outline'}`}
+                  style={(parseInt(stock, 10) || 0) > 0 ? { background: 'linear-gradient(135deg, #22C55E 0%, #16A34A 100%)', color: '#FFF' } : undefined}
+                >
+                  Disponible
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStock('0')}
+                  className={`btn btn-sm ${(parseInt(stock, 10) || 0) <= 0 ? 'btn-primary' : 'btn-outline'}`}
+                  style={(parseInt(stock, 10) || 0) <= 0 ? { background: 'linear-gradient(135deg, #EF4444 0%, #B91C1C 100%)', color: '#FFF' } : { borderColor: 'var(--danger)', color: 'var(--danger)' }}
+                >
+                  Agotada
+                </button>
+              </div>
             </div>
 
             <div>
@@ -470,7 +471,7 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
               <input
                 type="text"
                 className="input-field"
-                placeholder="Directo a tu cuenta"
+                placeholder="Código Digital Gift Card"
                 value={deliveryTime}
                 onChange={(e) => setDeliveryTime(e.target.value)}
               />
