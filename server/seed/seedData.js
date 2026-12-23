@@ -8,6 +8,7 @@ const robloxCatalogEntries = [
   { id: 'rbx-50', robuxAmount: 50, priceBs: 750, badge: '' },
   { id: 'rbx-100', robuxAmount: 100, priceBs: 1350, badge: '' },
   { id: 'rbx-300', robuxAmount: 300, priceBs: 3800, badge: '' },
+  { id: 'rbx-360', robuxAmount: 360, priceBs: 4200, badge: '' },
   { id: 'rbx-500', robuxAmount: 500, priceBs: 6000, badge: '' },
   { id: 'rbx-555', robuxAmount: 555, priceBs: 6450, badge: '' },
   { id: 'rbx-800', robuxAmount: 800, priceBs: 11200, badge: '' },
@@ -106,7 +107,8 @@ async function seedDatabase() {
       giftCardsInitialized: true,
       catalogV2Initialized: true,
       robuxCatalogV3Initialized: true,
-      giftCardV4Initialized: true
+      giftCardV4Initialized: true,
+      rbx360Added: true
     });
   } else if (!settings.giftCardV4Initialized) {
     // Update default Roblox and PlayStation items to Gift Card branding & latest Bs prices
@@ -115,7 +117,23 @@ async function seedDatabase() {
       p => !(p.id && (p.id.startsWith('rbx-') || p.id.startsWith('ps-')))
     );
     db.saveProducts([...defaultProducts, ...customProducts]);
-    db.updateSettings({ robuxCatalogV3Initialized: true, giftCardV4Initialized: true });
+    db.updateSettings({ robuxCatalogV3Initialized: true, giftCardV4Initialized: true, rbx360Added: true });
+  } else if (!settings.rbx360Added) {
+    const has360 = currentProducts.some(p => p.id === 'rbx-360');
+    if (!has360) {
+      const rbx360 = defaultRobloxProducts.find(p => p.id === 'rbx-360');
+      if (rbx360) {
+        const nextList = [...currentProducts];
+        const idx300 = nextList.findIndex(p => p.id === 'rbx-300');
+        if (idx300 !== -1) {
+          nextList.splice(idx300 + 1, 0, rbx360);
+        } else {
+          nextList.unshift(rbx360);
+        }
+        db.saveProducts(nextList);
+      }
+    }
+    db.updateSettings({ rbx360Added: true });
   }
 
   // Seed default admin account if not existing

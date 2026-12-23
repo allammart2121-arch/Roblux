@@ -74,6 +74,23 @@
       "popular": false
     },
     {
+      "id": "rbx-360",
+      "title": "Gift Card 360 Robux",
+      "category": "Roblox",
+      "subcategory": "Gift Card Roblox",
+      "robuxAmount": 360,
+      "usdValue": 0,
+      "priceBs": 4200,
+      "price": 5.3,
+      "stock": 99,
+      "badge": "",
+      "rating": 5,
+      "imageUrl": "",
+      "description": "Tarjeta de regalo digital (Gift Card) con código canjeable por Robux.",
+      "deliveryTime": "Código Digital Gift Card",
+      "popular": false
+    },
+    {
       "id": "rbx-500",
       "title": "Gift Card 500 Robux",
       "category": "Roblox",
@@ -637,6 +654,7 @@
     "giftCardsInitialized": true,
     "catalogV2Initialized": true,
     "robuxCatalogV3Initialized": true,
-    "giftCardV4Initialized": true
+    "giftCardV4Initialized": true,
+    "rbx360Added": true
   }
 }
