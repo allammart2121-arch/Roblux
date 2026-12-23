@@ -4,7 +4,7 @@ import { apiService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export default function ProductFormModal({ product, isOpen, onClose, onSaved, usdtRate = 792 }) {
-  const { showToast } = useAuth();
+  const { showToast, logout } = useAuth();
 
   const [title, setTitle] = useState('');
   const [titleEditedManually, setTitleEditedManually] = useState(false);
@@ -179,6 +179,12 @@ export default function ProductFormModal({ product, isOpen, onClose, onSaved, us
         }
       }
     } catch (err) {
+      if (err?.status === 401 || err?.status === 403) {
+        showToast('Tu sesión de administrador expiró. Inicia sesión nuevamente.', 'error');
+        onClose();
+        logout();
+        return;
+      }
       showToast(err.message || 'Error al guardar el paquete.', 'error');
     } finally {
       setLoading(false);

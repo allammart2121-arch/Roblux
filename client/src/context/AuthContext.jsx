@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { apiService, getAuthTokenKey } from '../services/api';
+import { apiService, getAuthToken, setAuthToken, clearAuthToken, isAdminPortal } from '../services/api';
 
 const AuthContext = createContext();
 
@@ -16,8 +16,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const loadUser = async () => {
-    const tokenKey = getAuthTokenKey();
-    const token = localStorage.getItem(tokenKey);
+    const token = getAuthToken();
     if (!token) {
       setLoading(false);
       return;
@@ -25,23 +24,34 @@ export const AuthProvider = ({ children }) => {
 
     try {
       const data = await apiService.getProfile();
-      if (data.success) {
-        setUser(data.user);
+      if (data.success && data.user) {
+        // On /admin portal, only auto-restore if the user is actually an admin
+        if (isAdminPortal() && data.user.role !== 'admin') {
+          clearAuthToken();
+          setUser(null);
+        } else {
+          // Ensure token is synced to the dedicated key (migrates legacy admin tokens cleanly)
+          setAuthToken(token);
+          setUser(data.user);
+        }
       } else {
-        localStorage.removeItem(tokenKey);
+        clearAuthToken();
         setUser(null);
       }
     } catch (err) {
       console.error('Failed to load user profile:', err);
-      localStorage.removeItem(tokenKey);
-      setUser(null);
+      // Only clear token on explicit auth rejection, never on transient network/cold-start errors
+      if (err?.status === 401 || err?.status === 403) {
+        clearAuthToken();
+        setUser(null);
+      }
     } finally {
       setLoading(false);
     }
   };
 
   const refreshBalance = async () => {
-    const token = localStorage.getItem(getAuthTokenKey());
+    const token = getAuthToken();
     if (!token) return;
     try {
       const data = await apiService.getWalletBalance();
@@ -62,17 +72,14 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     loadUser();
 
-    // Auto-refresh balance every 10 seconds without freezing
     const interval = setInterval(() => {
-      const token = localStorage.getItem(getAuthTokenKey());
-      if (token) {
+      if (getAuthToken()) {
         refreshBalance();
       }
     }, 10000);
 
     const handleFocus = () => {
-      const token = localStorage.getItem(getAuthTokenKey());
-      if (token) {
+      if (getAuthToken()) {
         refreshBalance();
       }
     };
@@ -87,7 +94,7 @@ export const AuthProvider = ({ children }) => {
   const login = async (credentials) => {
     const data = await apiService.login(credentials);
     if (data.success) {
-      localStorage.setItem(getAuthTokenKey(), data.token);
+      setAuthToken(data.token);
       setUser(data.user);
       setAuthModal(null);
       showToast(data.message || '¡Bienvenido de nuevo!');
@@ -98,7 +105,7 @@ export const AuthProvider = ({ children }) => {
   const register = async (userData) => {
     const data = await apiService.register(userData);
     if (data.success) {
-      localStorage.setItem(getAuthTokenKey(), data.token);
+      setAuthToken(data.token);
       setUser(data.user);
       setAuthModal(null);
       showToast(data.message || '¡Cuenta creada exitosamente!');
@@ -107,7 +114,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    localStorage.removeItem(getAuthTokenKey());
+    clearAuthToken();
     setUser(null);
     showToast('Has cerrado sesión correctamente.', 'success');
   };

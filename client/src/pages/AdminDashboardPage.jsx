@@ -557,6 +557,11 @@ export default function AdminDashboardPage() {
         fetchAdminData(false);
       }
     } catch (err) {
+      if (err?.status === 401 || err?.status === 403) {
+        showToast('Tu sesión de administrador expiró. Inicia sesión nuevamente.', 'error');
+        logout();
+        return;
+      }
       showToast(err.message || 'Error al guardar cambios.', 'error');
     } finally {
       setSavingInlineId(null);
@@ -585,6 +590,11 @@ export default function AdminDashboardPage() {
         fetchAdminData(false);
       }
     } catch (err) {
+      if (err?.status === 401 || err?.status === 403) {
+        showToast('Tu sesión de administrador expiró. Inicia sesión nuevamente.', 'error');
+        logout();
+        return;
+      }
       showToast(err.message || 'Error al cambiar disponibilidad.', 'error');
     } finally {
       setSavingInlineId(null);

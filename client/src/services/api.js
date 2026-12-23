@@ -1,14 +1,65 @@
 const API_BASE_URL = '/api';
 
-export function getAuthTokenKey() {
-  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
-    return 'roblox_admin_token';
+let memoryTokens = {
+  roblox_token: null,
+  roblox_admin_token: null
+};
+
+export function isAdminPortal() {
+  if (typeof window === 'undefined') return false;
+  if (typeof document !== 'undefined' && document.getElementById('admin-root')) {
+    return true;
   }
-  return 'roblox_token';
+  return window.location.pathname.toLowerCase().startsWith('/admin');
+}
+
+export function getAuthTokenKey() {
+  return isAdminPortal() ? 'roblox_admin_token' : 'roblox_token';
+}
+
+export function setAuthToken(token) {
+  const key = getAuthTokenKey();
+  memoryTokens[key] = token || null;
+  try {
+    if (token) {
+      sessionStorage.setItem(key, token);
+      localStorage.setItem(key, token);
+    } else {
+      sessionStorage.removeItem(key);
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Fallback to memoryTokens if storage is restricted
+  }
+}
+
+export function clearAuthToken() {
+  setAuthToken(null);
+}
+
+export function getAuthToken() {
+  const key = getAuthTokenKey();
+  if (memoryTokens[key]) return memoryTokens[key];
+
+  let token = null;
+  try {
+    token = sessionStorage.getItem(key) || localStorage.getItem(key);
+    // Seamless fallback if admin logged in before token separation
+    if (!token && key === 'roblox_admin_token') {
+      token = localStorage.getItem('roblox_token');
+    }
+  } catch {
+    token = null;
+  }
+
+  if (token) {
+    memoryTokens[key] = token;
+  }
+  return token;
 }
 
 function getHeaders() {
-  const token = localStorage.getItem(getAuthTokenKey());
+  const token = getAuthToken();
   return {
     'Content-Type': 'application/json',
     ...(token ? { 'Authorization': `Bearer ${token}` } : {})
