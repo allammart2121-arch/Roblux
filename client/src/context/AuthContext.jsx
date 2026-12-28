@@ -71,24 +71,6 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     loadUser();
-
-    const interval = setInterval(() => {
-      if (getAuthToken()) {
-        refreshBalance();
-      }
-    }, 10000);
-
-    const handleFocus = () => {
-      if (getAuthToken()) {
-        refreshBalance();
-      }
-    };
-    window.addEventListener('focus', handleFocus);
-
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener('focus', handleFocus);
-    };
   }, []);
 
   const login = async (credentials) => {

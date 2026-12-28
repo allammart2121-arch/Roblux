@@ -30,7 +30,8 @@ exports.getStats = async (req, res, next) => {
         totalProductsCount: products.length,
         pendingDepositsCount,
         pendingOrdersCount
-      }
+      },
+      storage: db.getStorageInfo()
     });
   } catch (error) {
     next(error);
@@ -399,7 +400,11 @@ exports.deleteProduct = async (req, res, next) => {
 // Orders Control
 exports.getAllOrders = async (req, res, next) => {
   try {
-    const orders = db.getAllOrders();
+    // Strip heavy base64 images from order items to keep admin order loading fast
+    const orders = db.getAllOrders().map(o => ({
+      ...o,
+      items: (o.items || []).map(({ imageUrl, ...rest }) => rest)
+    }));
     return res.json({ success: true, count: orders.length, orders });
   } catch (error) {
     next(error);

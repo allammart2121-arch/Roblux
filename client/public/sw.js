@@ -1,4 +1,4 @@
-const CACHE_NAME = 'robux-shop-pwa-v8';
+const CACHE_NAME = 'robux-shop-pwa-v9';
 const urlsToCache = [
   '/',
   '/index.html',

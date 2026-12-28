@@ -3,6 +3,7 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const config = require('./config/config');
+const db = require('./models/db');
 const { seedDatabase } = require('./seed/seedData');
 const authMiddleware = require('./middleware/authMiddleware');
 const adminMiddleware = require('./middleware/adminMiddleware');
@@ -33,8 +34,7 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-// Initialize Seed Data
-seedDatabase();
+// Initialize database & seed before starting HTTP server (see startServer below)
 
 // --- PUBLIC & USER API ROUTES ---
 
@@ -97,6 +97,7 @@ app.use(express.static(clientDistPath));
 // Route 1: Exclusive Admin Portal (/admin)
 app.get('/admin*', (req, res) => {
   const adminFilePath = path.join(clientDistPath, 'admin.html');
+  res.set({ 'Cache-Control': 'no-store, no-cache, must-revalidate' });
   if (fs.existsSync(adminFilePath)) {
     return res.sendFile(adminFilePath);
   }
@@ -109,6 +110,7 @@ app.get('*', (req, res) => {
     return res.status(404).json({ success: false, error: 'Endpoint no encontrado.' });
   }
   const clientFilePath = path.join(clientDistPath, 'index.html');
+  res.set({ 'Cache-Control': 'no-store, no-cache, must-revalidate' });
   if (fs.existsSync(clientFilePath)) {
     return res.sendFile(clientFilePath);
   }
@@ -118,11 +120,23 @@ app.get('*', (req, res) => {
 // Central Error Handling
 app.use(errorHandler);
 
-// Start Server
-app.listen(config.PORT, () => {
-  console.log(`=================================================`);
-  console.log(`🚀 Servidor ROBLUX corriendo en puerto: ${config.PORT}`);
-  console.log(`🛒 Portal de Clientes: http://localhost:${config.PORT}/`);
-  console.log(`👑 Portal de Administrador: http://localhost:${config.PORT}/admin`);
-  console.log(`=================================================`);
+// Start Server after PostgreSQL/DB initialization
+async function startServer() {
+  await db.initAsync();
+  await seedDatabase();
+
+  app.listen(config.PORT, () => {
+    const storage = db.getStorageInfo();
+    console.log(`=================================================`);
+    console.log(`🚀 Servidor ROBUX SHOP corriendo en puerto: ${config.PORT}`);
+    console.log(`💾 Almacenamiento: ${storage.persistent ? 'PostgreSQL Permanente' : 'Archivo Local (db.json)'}`);
+    console.log(`🛒 Portal de Clientes: http://localhost:${config.PORT}/`);
+    console.log(`👑 Portal de Administrador: http://localhost:${config.PORT}/admin`);
+    console.log(`=================================================`);
+  });
+}
+
+startServer().catch(err => {
+  console.error('Fatal startup error:', err);
+  process.exit(1);
 });

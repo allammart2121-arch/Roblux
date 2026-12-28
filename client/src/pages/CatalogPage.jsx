@@ -99,7 +99,7 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
 
   useEffect(() => {
     fetchCatalogAndSettings();
-    const interval = setInterval(fetchCatalogAndSettings, 15000);
+    const interval = setInterval(fetchCatalogAndSettings, 60000);
     window.addEventListener('focus', fetchCatalogAndSettings);
     return () => {
       clearInterval(interval);

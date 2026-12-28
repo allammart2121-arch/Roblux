@@ -11,8 +11,9 @@ import { formatBs } from '../utils/formatBs';
 export default function AdminDashboardPage() {
   const { user, logout, showToast, refreshBalance } = useAuth();
   
-  const [activeTab, setActiveTab] = useState('summary'); // 'summary' | 'products' | 'orders' | 'deposits' | 'users' | 'settings'
+  const [activeTab, setActiveTab] = useState('summary'); // 'summary' | 'products' | 'orders' | 'users' | 'settings'
   const [stats, setStats] = useState(null);
+  const [storageInfo, setStorageInfo] = useState(null);
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [transactions, setTransactions] = useState([]);
@@ -324,10 +325,10 @@ export default function AdminDashboardPage() {
         .catch(() => {});
     }
 
-    // Auto refresh every 6 seconds and on window focus so new orders & users always appear immediately
+    // Auto refresh every 10 seconds and on window focus so new orders & users appear fast without overloading Render
     const interval = setInterval(() => {
       fetchAdminData(false);
-    }, 6000);
+    }, 10000);
     const onFocus = () => fetchAdminData(false);
     window.addEventListener('focus', onFocus);
     return () => {
@@ -356,7 +357,6 @@ export default function AdminDashboardPage() {
         isInitial ? apiService.getAdminSettings() : Promise.resolve(null),
         apiService.getProducts(),
         apiService.getAdminOrders(),
-        apiService.getAdminTransactions(),
         apiService.getAdminUsers()
       ]);
 
@@ -370,10 +370,13 @@ export default function AdminDashboardPage() {
         return;
       }
 
-      const [statsR, settingsR, prodR, orderR, txR, userR] = results;
+      const [statsR, settingsR, prodR, orderR, userR] = results;
 
       if (statsR.status === 'fulfilled' && statsR.value?.success) {
         setStats(statsR.value.stats);
+        if (statsR.value.storage) {
+          setStorageInfo(statsR.value.storage);
+        }
       }
 
       if (isInitial && settingsR.status === 'fulfilled' && settingsR.value?.success && settingsR.value.settings) {
@@ -436,10 +439,6 @@ export default function AdminDashboardPage() {
           }
         }
         seenPendingOrderIdsRef.current = currentIds;
-      }
-
-      if (txR.status === 'fulfilled' && txR.value?.success) {
-        setTransactions(txR.value.transactions.filter(t => t.type === 'deposit'));
       }
 
       if (userR.status === 'fulfilled' && userR.value?.success) {
@@ -788,6 +787,33 @@ export default function AdminDashboardPage() {
           </button>
         </div>
       </div>
+
+      {/* DATABASE PERSISTENCE STATUS BANNER */}
+      {storageInfo && (
+        <div style={{
+          marginBottom: '1.15rem',
+          padding: '0.7rem 1rem',
+          borderRadius: '12px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '0.5rem',
+          fontSize: '0.8rem',
+          background: storageInfo.persistent ? 'rgba(34, 197, 94, 0.1)' : 'rgba(245, 158, 11, 0.12)',
+          border: storageInfo.persistent ? '1px solid rgba(34, 197, 94, 0.35)' : '1px solid rgba(245, 158, 11, 0.45)',
+          color: storageInfo.persistent ? '#86EFAC' : '#FDE68A'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            {storageInfo.persistent ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
+            <span>
+              {storageInfo.persistent
+                ? 'Base de datos permanente activa (PostgreSQL): tus usuarios y pedidos nunca se borrarán al reiniciar Render.'
+                : 'Almacenamiento temporal (db.json): en el plan gratis de Render los usuarios y pedidos se borran al dormir o actualizar. Agrega DATABASE_URL en Render → Environment para guardarlos permanentemente.'}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* PROMINENT PENDING GIFT CARD ORDERS NOTIFICATION BANNER */}
       {pendingOrdersList.length > 0 && (

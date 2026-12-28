@@ -83,12 +83,21 @@ exports.login = async (req, res, next) => {
 
     const user = db.findUserByIdentifier(loginIdentifier);
     if (!user) {
-      return res.status(401).json({ success: false, error: 'Credenciales inválidas. Verifica tus datos y contraseña.' });
+      return res.status(401).json({
+        success: false,
+        error: 'No existe una cuenta con ese usuario o WhatsApp. Regístrate primero o verifica tus datos.'
+      });
     }
 
-    const isMatch = await bcrypt.compare(password, user.passwordHash);
+    let isMatch = await bcrypt.compare(password, user.passwordHash);
+    if (!isMatch && typeof password === 'string' && password !== password.trim()) {
+      isMatch = await bcrypt.compare(password.trim(), user.passwordHash);
+    }
     if (!isMatch) {
-      return res.status(401).json({ success: false, error: 'Credenciales inválidas. Verifica tus datos y contraseña.' });
+      return res.status(401).json({
+        success: false,
+        error: 'Contraseña incorrecta. Verifica mayúsculas e inténtalo de nuevo.'
+      });
     }
 
     const token = generateToken(user.id);
