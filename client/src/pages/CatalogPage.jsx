@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Gift, ShieldCheck, MessageCircle } from 'lucide-react';
+import { Gift, ShieldCheck, MessageCircle, Headphones } from 'lucide-react';
 import { apiService } from '../services/api';
 import ProductCard from '../components/ProductCard';
 
@@ -201,7 +201,27 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
             <span>Pago Móvil y Transferencia Bancaria • Tasa BCV • Código Gift Card Digital</span>
           </div>
 
-          <div style={{ marginTop: '0.9rem', display: 'flex', justifyContent: 'center' }}>
+          <div style={{ marginTop: '0.9rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.55rem' }}>
+            <a
+              href="https://wa.me/584128952564?text=Hola%2C%20necesito%20soporte%20en%20ROBUX%20SHOP"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-sm"
+              style={{
+                background: 'linear-gradient(135deg, #38BDF8 0%, #2563EB 100%)',
+                color: '#FFF',
+                fontWeight: 800,
+                borderRadius: '999px',
+                padding: '0.52rem 1.25rem',
+                boxShadow: '0 4px 18px rgba(56, 189, 248, 0.35)',
+                fontSize: '0.84rem',
+                minWidth: '195px'
+              }}
+            >
+              <Headphones size={16} />
+              Soporte
+            </a>
+
             <a
               href="https://whatsapp.com/channel/0029VbESOem0QeagTZFDty1o"
               target="_blank"
@@ -212,9 +232,10 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
                 color: '#FFF',
                 fontWeight: 800,
                 borderRadius: '999px',
-                padding: '0.52rem 1.15rem',
+                padding: '0.52rem 1.25rem',
                 boxShadow: '0 4px 18px rgba(37, 211, 102, 0.38)',
-                fontSize: '0.84rem'
+                fontSize: '0.84rem',
+                minWidth: '195px'
               }}
             >
               <MessageCircle size={16} />
