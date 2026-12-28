@@ -9,6 +9,7 @@ import AdminDashboardPage from './pages/AdminDashboardPage';
 import CartDrawer from './components/CartDrawer';
 import OrderInvoiceModal from './components/OrderInvoiceModal';
 import AuthModals from './components/AuthModals';
+import PullToRefresh from './components/PullToRefresh';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 
 function AppContent() {
@@ -24,6 +25,7 @@ function AppContent() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      <PullToRefresh />
       
       {/* Toast Notification */}
       {toast && (

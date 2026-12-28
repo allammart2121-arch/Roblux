@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import AdminDashboardPage from './pages/AdminDashboardPage';
+import PullToRefresh from './components/PullToRefresh';
 import { ShieldCheck, Lock, Mail, ArrowRight, Gamepad2, LogOut, CheckCircle2, AlertCircle } from 'lucide-react';
 
 function AdminContent() {
@@ -28,6 +29,7 @@ function AdminContent() {
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg-dark)', display: 'flex', flexDirection: 'column' }}>
+      <PullToRefresh />
       
       {/* Toast Notification */}
       {toast && (

@@ -9,6 +9,7 @@ import CartDrawer from './components/CartDrawer';
 import OrderInvoiceModal from './components/OrderInvoiceModal';
 import AuthModals from './components/AuthModals';
 import InstallPwaBanner from './components/InstallPwaBanner';
+import PullToRefresh from './components/PullToRefresh';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 
 function ClientContent() {
@@ -24,6 +25,7 @@ function ClientContent() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      <PullToRefresh />
       
       {/* PWA App Install Banner for Mobile Phones */}
       <InstallPwaBanner />
