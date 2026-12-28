@@ -60,11 +60,13 @@ export default function AdminDashboardPage() {
   const [quickRate, setQuickRate] = useState(localStorage.getItem('cached_usdt_rate') || '792.00');
   const [savingRate, setSavingRate] = useState(false);
 
-  // Product Form Modal & Inline Catalog Edit state
+  // Product Form Modal & Inline Catalog Auto-Save state
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [inlineEdits, setInlineEdits] = useState({});
   const [savingInlineId, setSavingInlineId] = useState(null);
+  const [autoSaveStatus, setAutoSaveStatus] = useState({}); // { [id]: 'saving' | 'saved' }
+  const autoSaveTimersRef = React.useRef({});
   const [catalogFilter, setCatalogFilter] = useState('Roblox'); // 'Roblox' | 'PlayStation' | 'Todos'
 
   // User Balance adjustment state
@@ -514,56 +516,105 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Inline quick save for Gift Card price & Robux amount
-  const handleInlineFieldChange = (id, field, value) => {
-    setInlineEdits(prev => ({
-      ...prev,
-      [id]: {
-        ...(prev[id] || {}),
-        [field]: value
-      }
-    }));
-  };
-
-  const handleQuickSaveGiftCard = async (product) => {
-    const edits = inlineEdits[product.id];
+  // Auto-save Gift Card price / amount changes automatically (no Guardar button needed)
+  const saveInlineProductNow = async (product, overrideEdits = null) => {
+    const edits = overrideEdits || inlineEdits[product.id];
     if (!edits) return;
 
     const newPriceBs = parseFloat(edits.priceBs);
     const newRobux = parseInt(edits.robuxAmount, 10);
     const newUsdValue = parseFloat(edits.usdValue);
-    const newStock = parseInt(edits.stock, 10);
     const rateNum = parseFloat(siteSettings.usdtRate) || 792;
 
-    if (isNaN(newPriceBs) || newPriceBs < 0) {
-      showToast('Ingresa un precio válido en Bs.', 'error');
+    if (isNaN(newPriceBs) || newPriceBs < 0) return;
+
+    const isPs = product.category && product.category.toLowerCase() === 'playstation';
+    const currentBs = product.priceBs && parseFloat(product.priceBs) > 0
+      ? Number(parseFloat(product.priceBs))
+      : Number(((parseFloat(product.price) || 0) * rateNum).toFixed(2));
+    const targetRobux = isPs ? 0 : (isNaN(newRobux) ? (product.robuxAmount || 0) : Math.max(0, newRobux));
+    const targetUsd = isPs ? (isNaN(newUsdValue) ? (product.usdValue || 0) : Math.max(0, newUsdValue)) : 0;
+
+    // Skip network call if nothing actually changed
+    if (
+      Number(currentBs) === Number(newPriceBs) &&
+      (isPs ? Number(product.usdValue || 0) === targetUsd : Number(product.robuxAmount || 0) === targetRobux)
+    ) {
       return;
     }
 
-    setSavingInlineId(product.id);
+    setAutoSaveStatus(prev => ({ ...prev, [product.id]: 'saving' }));
     try {
-      const isPs = product.category && product.category.toLowerCase() === 'playstation';
       const payload = {
         priceBs: newPriceBs,
         price: Number((newPriceBs / rateNum).toFixed(2)),
-        robuxAmount: isPs ? 0 : (isNaN(newRobux) ? (product.robuxAmount || 0) : Math.max(0, newRobux)),
-        usdValue: isPs ? (isNaN(newUsdValue) ? (product.usdValue || 0) : Math.max(0, newUsdValue)) : 0
+        robuxAmount: targetRobux,
+        usdValue: targetUsd
       };
       const res = await apiService.updateProduct(product.id, payload);
       if (res.success) {
-        showToast(`✅ "${product.title}" actualizado.`);
-        fetchAdminData(false);
+        if (res.product) {
+          setProducts(prev => prev.map(item => (item.id === product.id ? res.product : item)));
+        }
+        setAutoSaveStatus(prev => ({ ...prev, [product.id]: 'saved' }));
+        showToast(`✅ ${product.title} actualizado a ${formatBs(newPriceBs)}`);
+        setTimeout(() => {
+          setAutoSaveStatus(prev => {
+            if (prev[product.id] !== 'saved') return prev;
+            const copy = { ...prev };
+            delete copy[product.id];
+            return copy;
+          });
+        }, 2200);
       }
     } catch (err) {
+      setAutoSaveStatus(prev => {
+        const copy = { ...prev };
+        delete copy[product.id];
+        return copy;
+      });
       if (err?.status === 401 || err?.status === 403) {
         showToast('Tu sesión de administrador expiró. Inicia sesión nuevamente.', 'error');
         logout();
         return;
       }
-      showToast(err.message || 'Error al guardar cambios.', 'error');
-    } finally {
-      setSavingInlineId(null);
+      showToast(err.message || 'Error al actualizar el precio.', 'error');
     }
+  };
+
+  const handleInlineFieldChange = (product, field, value) => {
+    const rateFallback = parseFloat(siteSettings.usdtRate) || 792;
+    const baseBs = product.priceBs && parseFloat(product.priceBs) > 0
+      ? product.priceBs
+      : Number(((parseFloat(product.price) || 0) * rateFallback).toFixed(2));
+    const current = inlineEdits[product.id] || {
+      robuxAmount: String(product.robuxAmount || ''),
+      usdValue: String(product.usdValue || ''),
+      priceBs: String(baseBs),
+      stock: String(product.stock)
+    };
+    const nextEdits = { ...current, [field]: value };
+
+    setInlineEdits(prev => ({
+      ...prev,
+      [product.id]: nextEdits
+    }));
+
+    if (autoSaveTimersRef.current[product.id]) {
+      clearTimeout(autoSaveTimersRef.current[product.id]);
+    }
+    autoSaveTimersRef.current[product.id] = setTimeout(() => {
+      delete autoSaveTimersRef.current[product.id];
+      saveInlineProductNow(product, nextEdits);
+    }, 650);
+  };
+
+  const handleInlineBlurOrEnter = (product) => {
+    if (autoSaveTimersRef.current[product.id]) {
+      clearTimeout(autoSaveTimersRef.current[product.id]);
+      delete autoSaveTimersRef.current[product.id];
+    }
+    saveInlineProductNow(product);
   };
 
   const handleToggleOutOfStock = async (product) => {
@@ -1465,7 +1516,7 @@ export default function AdminDashboardPage() {
                 <Gift size={22} color="var(--primary)" /> Catálogo Roblox & PlayStation ({products.length})
               </h3>
               <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0.25rem 0 0 0' }}>
-                Edita precios exactos en Bolívares, marca si está disponible o agotada, o añade nuevas Gift Cards.
+                Cada precio que modifiques se guarda y sube automáticamente a la tienda al instante.
               </p>
             </div>
 
@@ -1587,11 +1638,7 @@ export default function AdminDashboardPage() {
                       priceBs: String(currentBs),
                       stock: String(p.stock)
                     };
-                    const hasChanges =
-                      (isPs
-                        ? String(p.usdValue || '') !== String(editState.usdValue || '')
-                        : String(p.robuxAmount || '') !== String(editState.robuxAmount || '')) ||
-                      Number(currentBs) !== Number(parseFloat(editState.priceBs));
+                    const rowSaveState = autoSaveStatus[p.id];
 
                     return (
                       <tr key={p.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
@@ -1634,7 +1681,9 @@ export default function AdminDashboardPage() {
                                 className="input-field"
                                 style={{ width: '90px', padding: '0.35rem 0.55rem', fontWeight: 800, color: '#93C5FD' }}
                                 value={editState.usdValue}
-                                onChange={(e) => handleInlineFieldChange(p.id, 'usdValue', e.target.value)}
+                                onChange={(e) => handleInlineFieldChange(p, 'usdValue', e.target.value)}
+                                onBlur={() => handleInlineBlurOrEnter(p)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') handleInlineBlurOrEnter(p); }}
                               />
                               <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#93C5FD' }}>USD</span>
                             </div>
@@ -1646,7 +1695,9 @@ export default function AdminDashboardPage() {
                                 className="input-field"
                                 style={{ width: '100px', padding: '0.35rem 0.55rem', fontWeight: 800, color: 'var(--primary)' }}
                                 value={editState.robuxAmount}
-                                onChange={(e) => handleInlineFieldChange(p.id, 'robuxAmount', e.target.value)}
+                                onChange={(e) => handleInlineFieldChange(p, 'robuxAmount', e.target.value)}
+                                onBlur={() => handleInlineBlurOrEnter(p)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') handleInlineBlurOrEnter(p); }}
                               />
                               <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--primary)' }}>R$</span>
                             </div>
@@ -1663,8 +1714,16 @@ export default function AdminDashboardPage() {
                               className="input-field"
                               style={{ width: '115px', padding: '0.35rem 0.55rem', fontWeight: 800, color: 'var(--accent-gold)' }}
                               value={editState.priceBs}
-                              onChange={(e) => handleInlineFieldChange(p.id, 'priceBs', e.target.value)}
+                              onChange={(e) => handleInlineFieldChange(p, 'priceBs', e.target.value)}
+                              onBlur={() => handleInlineBlurOrEnter(p)}
+                              onKeyDown={(e) => { if (e.key === 'Enter') handleInlineBlurOrEnter(p); }}
                             />
+                            {rowSaveState === 'saving' && (
+                              <span style={{ fontSize: '0.72rem', color: 'var(--primary)', fontWeight: 700 }}>Guardando...</span>
+                            )}
+                            {rowSaveState === 'saved' && (
+                              <span style={{ fontSize: '0.72rem', color: 'var(--success)', fontWeight: 800 }}>✓ Subido</span>
+                            )}
                           </div>
                         </td>
 
@@ -1693,15 +1752,6 @@ export default function AdminDashboardPage() {
                         </td>
 
                         <td style={{ padding: '0.85rem', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          <button
-                            onClick={() => handleQuickSaveGiftCard(p)}
-                            disabled={savingInlineId === p.id}
-                            className={`btn btn-sm ${hasChanges ? 'btn-gold' : 'btn-primary'}`}
-                            style={{ marginRight: '0.4rem', padding: '0.35rem 0.65rem' }}
-                            title="Guardar cambios"
-                          >
-                            <Save size={14} /> {savingInlineId === p.id ? '...' : 'Guardar'}
-                          </button>
                           <button
                             onClick={() => {
                               setEditingProduct(p);
