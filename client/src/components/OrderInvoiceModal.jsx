@@ -85,8 +85,6 @@ export default function OrderInvoiceModal({ orderData, onClose }) {
 
   const codes = Array.isArray(liveOrder.giftCardCodes) ? liveOrder.giftCardCodes.filter(Boolean) : [];
   const isDelivered = liveOrder.status === 'Entregado' && codes.length > 0;
-  const hasPlayStation = liveOrder.items?.some(i => i.category?.toLowerCase() === 'playstation');
-  const hasRoblox = liveOrder.items?.some(i => i.category?.toLowerCase() !== 'playstation');
 
   return (
     <div className="modal-overlay" style={{ zIndex: 10000 }}>
@@ -295,12 +293,7 @@ export default function OrderInvoiceModal({ orderData, onClose }) {
               ))}
 
               <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '0.25rem', lineHeight: 1.45 }}>
-                {hasRoblox && (
-                  <div>• Canjea tu Gift Card de Roblox en <strong>roblox.com/redeem</strong>.</div>
-                )}
-                {hasPlayStation && (
-                  <div>• Canjea tu Gift Card de PlayStation en <strong>PlayStation Store → Canjear códigos</strong>.</div>
-                )}
+                <div>• Canjea tu Gift Card de Roblox en <strong>roblox.com/redeem</strong>.</div>
               </div>
             </div>
           ) : (

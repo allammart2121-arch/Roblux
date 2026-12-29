@@ -1,9 +1,9 @@
 import React from 'react';
-import { ShoppingCart, User, LogOut, Zap, Gamepad2 } from 'lucide-react';
+import { ShoppingCart, User, LogOut, Zap } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 
-export default function Navbar({ activeCategory, onSelectCategory, onNavigate, currentPage }) {
+export default function Navbar({ onSelectCategory, onNavigate, currentPage }) {
   const { user, logout, setAuthModal } = useAuth();
   const { totalItems, setIsCartOpen } = useCart();
 
@@ -46,29 +46,18 @@ export default function Navbar({ activeCategory, onSelectCategory, onNavigate, c
           </div>
         </div>
 
-        {/* Category Navigation Links - Roblox & PlayStation */}
+        {/* Category Navigation Link - Roblox */}
         <nav style={{ display: 'flex', gap: '0.45rem' }}>
           <button
             onClick={() => {
               onNavigate('catalog');
-              onSelectCategory('Roblox');
+              if (onSelectCategory) onSelectCategory('Roblox');
             }}
-            className={`btn btn-sm ${currentPage === 'catalog' && activeCategory !== 'PlayStation' ? 'btn-primary' : 'btn-outline'}`}
+            className={`btn btn-sm ${currentPage === 'catalog' ? 'btn-primary' : 'btn-outline'}`}
             style={{ borderRadius: '20px' }}
           >
             <Zap size={14} />
-            Roblox
-          </button>
-          <button
-            onClick={() => {
-              onNavigate('catalog');
-              onSelectCategory('PlayStation');
-            }}
-            className={`btn btn-sm ${currentPage === 'catalog' && activeCategory === 'PlayStation' ? 'btn-primary' : 'btn-outline'}`}
-            style={{ borderRadius: '20px' }}
-          >
-            <Gamepad2 size={14} />
-            PlayStation
+            Catálogo Robux
           </button>
         </nav>
 

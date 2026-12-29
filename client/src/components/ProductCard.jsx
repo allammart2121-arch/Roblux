@@ -30,34 +30,6 @@ function RobuxCoinSvg({ size = 34 }) {
   );
 }
 
-function PlayStationLogoSvg({ size = 32 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <circle cx="16" cy="16" r="15" fill="url(#psCircleGrad)" stroke="rgba(147, 197, 253, 0.75)" strokeWidth="1.5" />
-      <path
-        d="M12.9 7.2v16.4l3.5 1.2V11.5c0-.6.3-1 .8-.8.5.2.7.6.7 1.2v5.2c2.3 1.1 4.2.1 4.2-2.8 0-2.7-1.1-4.1-3.9-5.1l-5.3-2z"
-        fill="#FFFFFF"
-      />
-      <path
-        d="M11.6 20.1l-5.2 1.8c-1.4.5-1.6 1.4-.3 1.9 1.3.5 3 .3 4.4-.2l1.1-.4v-3.1z"
-        fill="#FFFFFF"
-        opacity="0.95"
-      />
-      <path
-        d="M25 20.3c-1.5-.5-3.4-.5-5 .1l-2.4.8v2.9l3.8-1.3c.8-.3 1.6-.2 2 .1.3.2 0 .6-.8.9l-5 1.7v2.3l7.2-2.5c2-.7 2.4-1.8.2-2.5z"
-        fill="#FFFFFF"
-        opacity="0.95"
-      />
-      <defs>
-        <linearGradient id="psCircleGrad" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#2563EB" />
-          <stop offset="1" stopColor="#003087" />
-        </linearGradient>
-      </defs>
-    </svg>
-  );
-}
-
 export default function ProductCard({ product, usdtRate = 792 }) {
   const { addToCart } = useCart();
   const { showToast } = useAuth();
@@ -71,17 +43,15 @@ export default function ProductCard({ product, usdtRate = 792 }) {
   };
 
   const isOutOfStock = product.stock <= 0;
-  const isPlayStation = product.category && product.category.toLowerCase() === 'playstation';
   const rawBs = getProductPriceBs(product, usdtRate);
   const priceFormatted = formatBs(rawBs);
 
   const hasCustomImage = product.imageUrl && !product.imageUrl.includes('unsplash');
   const robuxQty = parseInt(product.robuxAmount, 10) || 0;
-  const usdVal = parseFloat(product.usdValue) || 0;
 
   return (
     <div
-      className={`glass-card catalog-compact-card ${isPlayStation ? 'catalog-card-ps' : 'catalog-card-rbx'}`}
+      className="glass-card catalog-compact-card catalog-card-rbx"
       data-product-id={product.id}
       data-price={rawBs}
       data-price-bs={rawBs}
@@ -95,12 +65,8 @@ export default function ProductCard({ product, usdtRate = 792 }) {
         position: 'relative',
         opacity: isOutOfStock ? 0.72 : 1,
         borderRadius: '16px',
-        border: isPlayStation
-          ? '1px solid rgba(59, 130, 246, 0.35)'
-          : '1px solid rgba(56, 189, 248, 0.26)',
-        background: isPlayStation
-          ? 'linear-gradient(160deg, rgba(10, 29, 64, 0.94) 0%, rgba(8, 17, 34, 0.98) 100%)'
-          : 'linear-gradient(160deg, rgba(16, 30, 46, 0.94) 0%, rgba(10, 18, 28, 0.98) 100%)'
+        border: '1px solid rgba(56, 189, 248, 0.26)',
+        background: 'linear-gradient(160deg, rgba(16, 30, 46, 0.94) 0%, rgba(10, 18, 28, 0.98) 100%)'
       }}
     >
       {/* Badge Ribbon (AGOTADA overrides when out of stock) */}
@@ -148,15 +114,11 @@ export default function ProductCard({ product, usdtRate = 792 }) {
           position: 'relative',
           overflow: 'hidden',
           filter: isOutOfStock ? 'grayscale(0.75) brightness(0.75)' : 'none',
-          background: isPlayStation
-            ? 'linear-gradient(135deg, #002366 0%, #0047AB 55%, #0070D1 100%)'
-            : 'linear-gradient(135deg, #0D1F33 0%, #1B3B54 58%, #0C1A28 100%)',
+          background: 'linear-gradient(135deg, #0D1F33 0%, #1B3B54 58%, #0C1A28 100%)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          borderBottom: isPlayStation
-            ? '1px solid rgba(96, 165, 250, 0.25)'
-            : '1px solid rgba(56, 189, 248, 0.18)'
+          borderBottom: '1px solid rgba(56, 189, 248, 0.18)'
         }}
       >
         {hasCustomImage ? (
@@ -170,18 +132,6 @@ export default function ProductCard({ product, usdtRate = 792 }) {
               borderRadius: '8px'
             }}
           />
-        ) : isPlayStation ? (
-          <div className="catalog-card-artwork">
-            <PlayStationLogoSvg size={32} />
-            <div style={{ textAlign: 'left', minWidth: 0 }}>
-              <div className="catalog-card-amount" style={{ color: '#FFF' }}>
-                {usdVal > 0 ? `Tarjeta ${usdVal}` : product.title}
-              </div>
-              <div className="catalog-card-subtag" style={{ color: '#BFDBFE' }}>
-                GIFT CARD PLAYSTATION
-              </div>
-            </div>
-          </div>
         ) : (
           <div className="catalog-card-artwork">
             <RobuxCoinSvg size={32} />
@@ -211,7 +161,7 @@ export default function ProductCard({ product, usdtRate = 792 }) {
             onClick={handleAddToCart}
             disabled={isOutOfStock}
             data-price={rawBs}
-            className={`catalog-add-btn ${isOutOfStock ? 'is-disabled' : isPlayStation ? 'is-ps' : 'is-rbx'}`}
+            className={`catalog-add-btn ${isOutOfStock ? 'is-disabled' : 'is-rbx'}`}
           >
             <ShoppingCart size={13} />
             <span>{isOutOfStock ? 'Agotada' : 'Añadir'}</span>

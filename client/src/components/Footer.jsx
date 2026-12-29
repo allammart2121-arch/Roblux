@@ -37,7 +37,7 @@ export default function Footer() {
               </span>
             </div>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: 1.6 }}>
-              Tienda digital de Gift Cards de Roblox y PlayStation con precios exclusivamente en Bolívares (Pago Móvil y Transferencia Bancaria • Tasa BCV).
+              Tienda digital de Gift Cards de Roblox con precios exclusivamente en Bolívares (Pago Móvil y Transferencia Bancaria • Tasa BCV).
             </p>
           </div>
 

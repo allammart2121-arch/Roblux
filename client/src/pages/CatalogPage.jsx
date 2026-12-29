@@ -23,28 +23,7 @@ function RobuxCoinIcon({ size = 20 }) {
   );
 }
 
-function PlayStationIcon({ size = 20 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <path
-        d="M12.6 5.5v19.8l4.1 1.4V10.6c0-.8.3-1.2.9-1 .6.2.8.8.8 1.5v6.2c2.8 1.3 5 .1 5-3.4 0-3.3-1.3-5-4.7-6.2L12.6 5.5z"
-        fill="currentColor"
-      />
-      <path
-        d="M11.1 21.1l-6.4 2.2c-1.7.6-2 1.8-.3 2.4 1.6.6 3.7.4 5.4-.2l1.3-.5v-3.9z"
-        fill="currentColor"
-        opacity="0.92"
-      />
-      <path
-        d="M27.3 21.3c-1.8-.6-4.2-.6-6.2.1l-2.9 1v3.6l4.6-1.6c1-.3 2-.2 2.4.1.4.3 0 .8-1 1.1l-6 2.1v2.8l8.8-3.1c2.4-.9 2.9-2.2.3-3.1z"
-        fill="currentColor"
-        opacity="0.92"
-      />
-    </svg>
-  );
-}
-
-export default function CatalogPage({ activeCategory, onSelectCategory }) {
+export default function CatalogPage() {
   const [usdtRate, setUsdtRate] = useState(() => {
     const cached = localStorage.getItem('cached_usdt_rate');
     return cached ? parseFloat(cached) : 792;
@@ -52,19 +31,6 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
   const [catalogActive, setCatalogActive] = useState(true);
   const [allProducts, setAllProducts] = useState([]);
   const [bannerNotice, setBannerNotice] = useState('Gift Cards digitales con código canjeable. Paga directo desde el carrito por Pago Móvil.');
-
-  const [localCatalog, setLocalCatalog] = useState('Roblox');
-  const selectedCatalog =
-    activeCategory === 'PlayStation' || activeCategory === 'Roblox'
-      ? activeCategory
-      : localCatalog;
-
-  const handleSelectTab = (tab) => {
-    setLocalCatalog(tab);
-    if (onSelectCategory) {
-      onSelectCategory(tab);
-    }
-  };
 
   const fetchCatalogAndSettings = useCallback(() => {
     apiService.getSettings()
@@ -108,14 +74,8 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
   }, [fetchCatalogAndSettings]);
 
   const robloxProducts = allProducts.filter(
-    p => p.category && p.category.toLowerCase() !== 'playstation'
+    p => !(p.category && p.category.toLowerCase() === 'playstation')
   );
-  const playstationProducts = allProducts.filter(
-    p => p.category && p.category.toLowerCase() === 'playstation'
-  );
-
-  const visibleProducts = selectedCatalog === 'PlayStation' ? playstationProducts : robloxProducts;
-  const isPlayStation = selectedCatalog === 'PlayStation';
 
   return (
     <div style={{ paddingBottom: '4rem' }}>
@@ -123,12 +83,9 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
       {/* HERO BANNER SECTION */}
       <section style={{
         position: 'relative',
-        background: isPlayStation
-          ? 'linear-gradient(180deg, rgba(0, 112, 209, 0.22) 0%, rgba(10, 18, 26, 0) 100%)'
-          : 'linear-gradient(180deg, rgba(80, 118, 141, 0.22) 0%, rgba(10, 18, 26, 0) 100%)',
+        background: 'linear-gradient(180deg, rgba(80, 118, 141, 0.22) 0%, rgba(10, 18, 26, 0) 100%)',
         padding: '2.1rem 0 1.5rem 0',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
-        transition: 'background 0.3s ease'
+        borderBottom: '1px solid rgba(255, 255, 255, 0.05)'
       }}>
         <div className="container" style={{ textAlign: 'center', position: 'relative', zIndex: 2 }}>
           
@@ -139,12 +96,8 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
               height: '74px',
               borderRadius: '50%',
               padding: '3px',
-              background: isPlayStation
-                ? 'linear-gradient(135deg, rgba(59, 130, 246, 0.65) 0%, rgba(0, 67, 156, 0.45) 100%)'
-                : 'linear-gradient(135deg, rgba(56, 189, 248, 0.5) 0%, rgba(80, 118, 141, 0.3) 100%)',
-              boxShadow: isPlayStation
-                ? '0 0 28px rgba(37, 99, 235, 0.45)'
-                : '0 0 26px rgba(56, 189, 248, 0.35)',
+              background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.5) 0%, rgba(80, 118, 141, 0.3) 100%)',
+              boxShadow: '0 0 26px rgba(56, 189, 248, 0.35)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center'
@@ -169,8 +122,7 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
             color: '#FFF',
             marginBottom: '0.55rem'
           }}>
-            Gift Cards <span style={{ color: 'var(--primary)' }}>Robux</span> &{' '}
-            <span style={{ color: '#60A5FA' }}>PlayStation</span>
+            Gift Cards <span style={{ color: 'var(--primary)' }}>Robux</span>
           </h1>
 
           <p style={{
@@ -246,44 +198,11 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
         </div>
       </section>
 
-      {/* SPLIT CATALOG SWITCHER & 2-COLUMN COMPACT GRID */}
+      {/* 2-COLUMN COMPACT ROBUX CATALOG GRID */}
       <section className="container" style={{ marginTop: '1.5rem' }}>
         <div style={{ maxWidth: '760px', margin: '0 auto' }}>
 
-          {/* TWO TOP BUTTONS: ROBLOX & PLAYSTATION */}
-          <div className="catalog-switcher" role="tablist" aria-label="Seleccionar catálogo">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedCatalog === 'Roblox'}
-              onClick={() => handleSelectTab('Roblox')}
-              className={`catalog-tab-btn ${selectedCatalog === 'Roblox' ? 'catalog-tab-roblox-active' : ''}`}
-            >
-              <RobuxCoinIcon size={22} />
-              <span className="catalog-tab-label">
-                <span>Catálogo Roblox</span>
-                <small>{robloxProducts.length} Gift Cards</small>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selectedCatalog === 'PlayStation'}
-              onClick={() => handleSelectTab('PlayStation')}
-              className={`catalog-tab-btn ${selectedCatalog === 'PlayStation' ? 'catalog-tab-ps-active' : ''}`}
-            >
-              <span className="catalog-ps-badge-icon">
-                <PlayStationIcon size={20} />
-              </span>
-              <span className="catalog-tab-label">
-                <span>Catálogo PlayStation</span>
-                <small>{playstationProducts.length} Gift Cards</small>
-              </span>
-            </button>
-          </div>
-
-          {catalogActive && visibleProducts.length > 0 ? (
+          {catalogActive && robloxProducts.length > 0 ? (
             <>
               {/* Active Catalog Header */}
               <div style={{
@@ -295,35 +214,27 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
                 marginBottom: '1rem',
                 padding: '0.75rem 1rem',
                 borderRadius: '14px',
-                background: isPlayStation
-                  ? 'linear-gradient(135deg, rgba(0, 67, 156, 0.28) 0%, rgba(15, 23, 42, 0.65) 100%)'
-                  : 'linear-gradient(135deg, rgba(56, 189, 248, 0.14) 0%, rgba(15, 23, 42, 0.65) 100%)',
-                border: isPlayStation
-                  ? '1px solid rgba(59, 130, 246, 0.35)'
-                  : '1px solid rgba(56, 189, 248, 0.28)'
+                background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.14) 0%, rgba(15, 23, 42, 0.65) 100%)',
+                border: '1px solid rgba(56, 189, 248, 0.28)'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                   <div style={{
                     width: '38px',
                     height: '38px',
                     borderRadius: '11px',
-                    background: isPlayStation
-                      ? 'linear-gradient(135deg, #00439C 0%, #0070D1 100%)'
-                      : 'rgba(56, 189, 248, 0.15)',
-                    border: isPlayStation
-                      ? '1px solid rgba(96, 165, 250, 0.5)'
-                      : '1px solid rgba(56, 189, 248, 0.35)',
+                    background: 'rgba(56, 189, 248, 0.15)',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     color: '#FFF',
                     flexShrink: 0
                   }}>
-                    {isPlayStation ? <PlayStationIcon size={20} /> : <RobuxCoinIcon size={22} />}
+                    <RobuxCoinIcon size={22} />
                   </div>
                   <div>
                     <h2 style={{ fontSize: '1.18rem', fontWeight: 800, color: '#FFF', margin: 0 }}>
-                      {isPlayStation ? 'Gift Cards PlayStation' : 'Gift Cards Robux'}
+                      Catálogo Robux ({robloxProducts.length} Gift Cards)
                     </h2>
                     <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
                       Recibe tu factura digital y tu código canjeable al verificar el Pago Móvil
@@ -334,9 +245,9 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
                 <span style={{
                   fontSize: '0.72rem',
                   fontWeight: 700,
-                  color: isPlayStation ? '#93C5FD' : 'var(--primary)',
-                  background: isPlayStation ? 'rgba(37, 99, 235, 0.2)' : 'rgba(56, 189, 248, 0.12)',
-                  border: isPlayStation ? '1px solid rgba(96, 165, 250, 0.35)' : '1px solid rgba(56, 189, 248, 0.3)',
+                  color: 'var(--primary)',
+                  background: 'rgba(56, 189, 248, 0.12)',
+                  border: '1px solid rgba(56, 189, 248, 0.3)',
                   padding: '0.25rem 0.65rem',
                   borderRadius: '999px'
                 }}>
@@ -346,7 +257,7 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
 
               {/* 2-COLUMN COMPACT CATALOG GRID */}
               <div className="catalog-two-col-grid">
-                {visibleProducts.map(item => (
+                {robloxProducts.map(item => (
                   <ProductCard
                     key={item.id}
                     product={item}
@@ -360,7 +271,7 @@ export default function CatalogPage({ activeCategory, onSelectCategory }) {
               <Gift size={38} color="var(--primary)" style={{ marginBottom: '0.75rem', opacity: 0.75 }} />
               <h3 style={{ color: '#FFF', marginBottom: '0.35rem' }}>Catálogo en actualización</h3>
               <p style={{ fontSize: '0.86rem', margin: 0 }}>
-                Muy pronto habrá nuevas Gift Cards de {selectedCatalog} disponibles.
+                Muy pronto habrá nuevas Gift Cards de Robux disponibles.
               </p>
             </div>
           )}

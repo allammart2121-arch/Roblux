@@ -280,40 +280,34 @@ exports.adjustUserBalance = async (req, res, next) => {
 // Products & Catalog Management (CRUD)
 exports.createProduct = async (req, res, next) => {
   try {
-    const { title, category, subcategory, robuxAmount, usdValue, price, priceBs, stock, badge, imageUrl, description, deliveryTime } = req.body;
+    const { title, category, subcategory, robuxAmount, price, priceBs, stock, badge, imageUrl, description, deliveryTime } = req.body;
 
     const settings = db.getSettings();
     const rate = parseFloat(settings.usdtRate) || 792;
     const finalCategory = category ? category.trim() : 'Roblox';
-    const isPlayStation = finalCategory.toLowerCase() === 'playstation';
     const parsedRobux = robuxAmount !== undefined && robuxAmount !== '' ? parseInt(robuxAmount, 10) : 0;
-    const parsedUsdValue = usdValue !== undefined && usdValue !== '' ? parseFloat(usdValue) : 0;
     const parsedPriceBs = priceBs !== undefined && priceBs !== '' ? parseFloat(priceBs) : 0;
     const hasPriceBs = !isNaN(parsedPriceBs) && parsedPriceBs > 0;
     const parsedPrice = price !== undefined && price !== '' ? parseFloat(price) : (hasPriceBs ? parsedPriceBs / rate : NaN);
 
     const finalTitle = title && title.trim()
       ? title.trim()
-      : isPlayStation
-        ? (parsedUsdValue > 0 ? `PlayStation $${parsedUsdValue} USD` : '')
-        : (parsedRobux > 0 ? `${parsedRobux.toLocaleString('es-VE')} Robux` : '');
+      : (parsedRobux > 0 ? `Gift Card ${parsedRobux.toLocaleString('es-VE')} Robux` : '');
 
     if (!finalTitle || (isNaN(parsedPrice) && !hasPriceBs)) {
       return res.status(400).json({ success: false, error: 'Completa los campos obligatorios: título y precio.' });
     }
 
     const finalPrice = !isNaN(parsedPrice) ? Number(parsedPrice.toFixed(2)) : Number((parsedPriceBs / rate).toFixed(2));
-    const idPrefix = isPlayStation ? 'ps-' : (finalCategory === 'Roblox' ? 'rbx-' : 'gc-');
+    const idPrefix = finalCategory === 'Roblox' ? 'rbx-' : 'gc-';
 
     const newProduct = {
       id: idPrefix + uuidv4().slice(0, 8),
       title: finalTitle,
       category: finalCategory,
-      subcategory: subcategory
-        ? subcategory.trim()
-        : (isPlayStation ? 'Catálogo PlayStation' : 'Catálogo Robux'),
-      robuxAmount: isPlayStation || isNaN(parsedRobux) ? 0 : Math.max(0, parsedRobux),
-      usdValue: isPlayStation && !isNaN(parsedUsdValue) ? Math.max(0, parsedUsdValue) : 0,
+      subcategory: subcategory ? subcategory.trim() : 'Gift Card Roblox',
+      robuxAmount: isNaN(parsedRobux) ? 0 : Math.max(0, parsedRobux),
+      usdValue: 0,
       priceBs: hasPriceBs ? Number(parsedPriceBs.toFixed(2)) : 0,
       price: finalPrice,
       stock: stock !== undefined && stock !== '' ? Math.max(0, parseInt(stock, 10) || 0) : 99,
@@ -322,12 +316,10 @@ exports.createProduct = async (req, res, next) => {
       imageUrl: imageUrl && imageUrl.trim() ? imageUrl.trim() : '',
       description: description && description.trim()
         ? description.trim()
-        : (isPlayStation
-            ? 'Entrega rápida y segura directo a tu cuenta PlayStation.'
-            : 'Entrega rápida y segura mediante Plus directo a tu cuenta de Roblox.'),
+        : 'Tarjeta de regalo digital (Gift Card) con código canjeable por Robux.',
       deliveryTime: deliveryTime && deliveryTime.trim()
         ? deliveryTime.trim()
-        : (isPlayStation ? 'Directo a tu cuenta' : 'Mediante Plus • Directo a tu cuenta'),
+        : 'Código Digital Gift Card',
       popular: false
     };
 

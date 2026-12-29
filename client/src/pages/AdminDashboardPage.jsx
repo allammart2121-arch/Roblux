@@ -26,6 +26,7 @@ export default function AdminDashboardPage() {
     robuxUnitPrice: localStorage.getItem('cached_robux_unit_price') || '0.01',
     robuxExtraFee: localStorage.getItem('cached_robux_extra_fee') || '0.60',
     giftCardsCatalogActive: true,
+    comingSoonMode: true,
     pagoMovilBank: 'MERCANTIL ( 0105)',
     pagoMovilPhone: '04128952564',
     pagoMovilId: '36145039',
@@ -74,7 +75,6 @@ export default function AdminDashboardPage() {
   const autoSaveTimersRef = React.useRef({});
   const activeEditingIdsRef = React.useRef(new Set());
   const recentlySavedProductsRef = React.useRef({}); // { [id]: { product, at } }
-  const [catalogFilter, setCatalogFilter] = useState('Roblox'); // 'Roblox' | 'PlayStation' | 'Todos'
 
   // User Balance adjustment state
   const [selectedUser, setSelectedUser] = useState(null);
@@ -672,6 +672,20 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // Toggle Full-Screen "PRÓXIMAMENTE" Mode on Storefront
+  const handleToggleComingSoon = async (nextVal) => {
+    try {
+      const res = await apiService.updateAdminSettings({ comingSoonMode: nextVal });
+      if (res.success) {
+        setSiteSettings(res.settings);
+        localStorage.setItem('cached_coming_soon', String(nextVal));
+        showToast(nextVal ? '🔒 Pantalla "PRÓXIMAMENTE" activada en la tienda.' : '🚀 ¡Tienda abierta al público! El catálogo ya es visible.');
+      }
+    } catch (err) {
+      showToast(err.message || 'Error al cambiar modo PRÓXIMAMENTE.', 'error');
+    }
+  };
+
   // Auto-save Gift Card price / amount changes automatically (no Guardar button needed)
   const saveInlineProductNow = async (product, overrideEdits = null) => {
     const edits = overrideEdits || inlineEditsRef.current[product.id] || inlineEdits[product.id];
@@ -1017,6 +1031,39 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
+      {/* COMING SOON MODE QUICK CONTROL BANNER */}
+      <div style={{
+        marginBottom: '1.15rem',
+        padding: '0.8rem 1rem',
+        borderRadius: '12px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '0.75rem',
+        fontSize: '0.82rem',
+        background: siteSettings.comingSoonMode ? 'rgba(56, 189, 248, 0.14)' : 'rgba(34, 197, 94, 0.1)',
+        border: siteSettings.comingSoonMode ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(34, 197, 94, 0.35)',
+        color: siteSettings.comingSoonMode ? '#BAE6FD' : '#86EFAC'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+          <Clock size={17} />
+          <span>
+            {siteSettings.comingSoonMode
+              ? 'Modo "PRÓXIMAMENTE" ACTIVO: los clientes ven la pantalla de Próximamente en lugar del catálogo.'
+              : 'Tienda ABIERTA al público: el catálogo de Gift Cards está visible.'}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => handleToggleComingSoon(!siteSettings.comingSoonMode)}
+          className={`btn btn-sm ${siteSettings.comingSoonMode ? 'btn-primary' : 'btn-outline'}`}
+          style={!siteSettings.comingSoonMode ? { borderColor: 'var(--warning)', color: 'var(--warning)' } : undefined}
+        >
+          {siteSettings.comingSoonMode ? 'Abrir Tienda Ahora' : 'Activar "PRÓXIMAMENTE"'}
+        </button>
+      </div>
+
       {/* DATABASE PERSISTENCE STATUS BANNER */}
       {storageInfo && (
         <div style={{
@@ -1125,7 +1172,7 @@ export default function AdminDashboardPage() {
           onClick={() => setActiveTab('products')}
           className={`btn ${activeTab === 'products' ? 'btn-primary' : 'btn-outline'}`}
         >
-          <Gift size={18} /> Catálogo Roblox / PS ({products.length})
+          <Gift size={18} /> Catálogo Robux ({products.filter(p => !(p.category && p.category.toLowerCase() === 'playstation')).length})
         </button>
 
         <button
@@ -1714,15 +1761,11 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      {/* --- TAB 2: ROBLOX & PLAYSTATION CATALOG CRUD --- */}
+      {/* --- TAB 2: ROBLOX CATALOG CRUD --- */}
       {activeTab === 'products' && (() => {
-        const filteredAdminProducts = products.filter(p => {
-          if (catalogFilter === 'Todos') return true;
-          const isPs = p.category && p.category.toLowerCase() === 'playstation';
-          return catalogFilter === 'PlayStation' ? isPs : !isPs;
-        });
-        const rbxCount = products.filter(p => !(p.category && p.category.toLowerCase() === 'playstation')).length;
-        const psCount = products.filter(p => p.category && p.category.toLowerCase() === 'playstation').length;
+        const filteredAdminProducts = products.filter(
+          p => !(p.category && p.category.toLowerCase() === 'playstation')
+        );
 
         return (
         <div>
@@ -1736,7 +1779,7 @@ export default function AdminDashboardPage() {
           }}>
             <div>
               <h3 style={{ fontSize: '1.35rem', fontWeight: 800, color: '#FFF', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Gift size={22} color="var(--primary)" /> Catálogo Roblox & PlayStation ({products.length})
+                <Gift size={22} color="var(--primary)" /> Catálogo Robux ({filteredAdminProducts.length})
               </h3>
               <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0.25rem 0 0 0' }}>
                 Cada precio que modifiques se guarda y sube automáticamente a la tienda al instante.
@@ -1776,57 +1819,33 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Filter Tabs & Bulk Out-of-Stock Controls */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          {/* Bulk Out-of-Stock Controls */}
+          {filteredAdminProducts.length > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.45rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
               <button
-                onClick={() => setCatalogFilter('Roblox')}
-                className={`btn btn-sm ${catalogFilter === 'Roblox' ? 'btn-primary' : 'btn-outline'}`}
+                type="button"
+                onClick={() => handleBulkToggleOutOfStock(filteredAdminProducts, true)}
+                className="btn btn-outline btn-sm"
+                style={{ borderColor: 'var(--danger)', color: 'var(--danger)' }}
               >
-                Catálogo Roblox ({rbxCount})
+                <XCircle size={14} /> Agotar Todas
               </button>
               <button
-                onClick={() => setCatalogFilter('PlayStation')}
-                className={`btn btn-sm ${catalogFilter === 'PlayStation' ? 'btn-primary' : 'btn-outline'}`}
-                style={catalogFilter === 'PlayStation' ? { background: 'linear-gradient(135deg, #00439C 0%, #0070D1 100%)', color: '#FFF' } : undefined}
+                type="button"
+                onClick={() => handleBulkToggleOutOfStock(filteredAdminProducts, false)}
+                className="btn btn-outline btn-sm"
+                style={{ borderColor: 'var(--success)', color: 'var(--success)' }}
               >
-                Catálogo PlayStation ({psCount})
-              </button>
-              <button
-                onClick={() => setCatalogFilter('Todos')}
-                className={`btn btn-sm ${catalogFilter === 'Todos' ? 'btn-primary' : 'btn-outline'}`}
-              >
-                Todos ({products.length})
+                <CheckCircle2 size={14} /> Activar Todas
               </button>
             </div>
-
-            {filteredAdminProducts.length > 0 && (
-              <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  onClick={() => handleBulkToggleOutOfStock(filteredAdminProducts, true)}
-                  className="btn btn-outline btn-sm"
-                  style={{ borderColor: 'var(--danger)', color: 'var(--danger)' }}
-                >
-                  <XCircle size={14} /> Agotar Todas
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleBulkToggleOutOfStock(filteredAdminProducts, false)}
-                  className="btn btn-outline btn-sm"
-                  style={{ borderColor: 'var(--success)', color: 'var(--success)' }}
-                >
-                  <CheckCircle2 size={14} /> Activar Todas
-                </button>
-              </div>
-            )}
-          </div>
+          )}
 
           <div className="glass-card" style={{ padding: '1.5rem', overflowX: 'auto' }}>
             {filteredAdminProducts.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-muted)' }}>
                 <Gift size={40} color="var(--primary)" style={{ marginBottom: '0.75rem', opacity: 0.7 }} />
-                <p style={{ marginBottom: '1rem' }}>No hay paquetes en esta categoría.</p>
+                <p style={{ marginBottom: '1rem' }}>No hay paquetes en el catálogo.</p>
                 <button
                   onClick={() => {
                     setEditingProduct(null);
@@ -1842,7 +1861,7 @@ export default function AdminDashboardPage() {
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border-color)', color: 'var(--text-muted)' }}>
                     <th style={{ padding: '0.85rem' }}>Paquete</th>
-                    <th style={{ padding: '0.85rem' }}>Valor (R$ / USD)</th>
+                    <th style={{ padding: '0.85rem' }}>Robux (R$)</th>
                     <th style={{ padding: '0.85rem' }}>Precio Exacto (Bs.)</th>
                     <th style={{ padding: '0.85rem' }}>Disponibilidad</th>
                     <th style={{ padding: '0.85rem', textAlign: 'right' }}>Acciones</th>
@@ -1850,14 +1869,12 @@ export default function AdminDashboardPage() {
                 </thead>
                 <tbody>
                   {filteredAdminProducts.map(p => {
-                    const isPs = p.category && p.category.toLowerCase() === 'playstation';
                     const rateNum = parseFloat(siteSettings.usdtRate) || 792;
                     const currentBs = p.priceBs && parseFloat(p.priceBs) > 0
                       ? p.priceBs
                       : Number(((parseFloat(p.price) || 0) * rateNum).toFixed(2));
                     const editState = inlineEdits[p.id] || {
                       robuxAmount: String(p.robuxAmount || ''),
-                      usdValue: String(p.usdValue || ''),
                       priceBs: String(currentBs),
                       stock: String(p.stock)
                     };
@@ -1871,60 +1888,41 @@ export default function AdminDashboardPage() {
                               width: '38px',
                               height: '38px',
                               borderRadius: '10px',
-                              background: isPs
-                                ? 'linear-gradient(135deg, #003087 0%, #0070D1 100%)'
-                                : 'linear-gradient(135deg, rgba(56, 189, 248, 0.2) 0%, rgba(80, 118, 141, 0.3) 100%)',
-                              border: isPs ? '1px solid rgba(147, 197, 253, 0.5)' : '1px solid rgba(56, 189, 248, 0.35)',
+                              background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.2) 0%, rgba(80, 118, 141, 0.3) 100%)',
+                              border: '1px solid rgba(56, 189, 248, 0.35)',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              color: isPs ? '#FFF' : 'var(--primary)',
+                              color: 'var(--primary)',
                               fontWeight: 900,
                               fontSize: '0.82rem',
                               flexShrink: 0
                             }}>
-                              {isPs ? 'PS' : 'R$'}
+                              R$
                             </div>
                             <div>
                               <div style={{ fontWeight: 700, color: '#FFF' }}>{p.title}</div>
                               <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                                {p.category} • {p.deliveryTime}
+                                {p.deliveryTime}
                               </div>
                             </div>
                           </div>
                         </td>
 
                         <td style={{ padding: '0.85rem' }}>
-                          {isPs ? (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#93C5FD' }}>$</span>
-                              <input
-                                type="number"
-                                min="0"
-                                className="input-field"
-                                style={{ width: '90px', padding: '0.35rem 0.55rem', fontWeight: 800, color: '#93C5FD' }}
-                                value={editState.usdValue}
-                                onChange={(e) => handleInlineFieldChange(p, 'usdValue', e.target.value)}
-                                onBlur={() => handleInlineBlurOrEnter(p)}
-                                onKeyDown={(e) => { if (e.key === 'Enter') handleInlineBlurOrEnter(p); }}
-                              />
-                              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#93C5FD' }}>USD</span>
-                            </div>
-                          ) : (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                              <input
-                                type="number"
-                                min="0"
-                                className="input-field"
-                                style={{ width: '100px', padding: '0.35rem 0.55rem', fontWeight: 800, color: 'var(--primary)' }}
-                                value={editState.robuxAmount}
-                                onChange={(e) => handleInlineFieldChange(p, 'robuxAmount', e.target.value)}
-                                onBlur={() => handleInlineBlurOrEnter(p)}
-                                onKeyDown={(e) => { if (e.key === 'Enter') handleInlineBlurOrEnter(p); }}
-                              />
-                              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--primary)' }}>R$</span>
-                            </div>
-                          )}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                            <input
+                              type="number"
+                              min="0"
+                              className="input-field"
+                              style={{ width: '100px', padding: '0.35rem 0.55rem', fontWeight: 800, color: 'var(--primary)' }}
+                              value={editState.robuxAmount}
+                              onChange={(e) => handleInlineFieldChange(p, 'robuxAmount', e.target.value)}
+                              onBlur={() => handleInlineBlurOrEnter(p)}
+                              onKeyDown={(e) => { if (e.key === 'Enter') handleInlineBlurOrEnter(p); }}
+                            />
+                            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--primary)' }}>R$</span>
+                          </div>
                         </td>
 
                         <td style={{ padding: '0.85rem' }}>

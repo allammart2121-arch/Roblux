@@ -22,24 +22,6 @@ const robloxCatalogEntries = [
   { id: 'rbx-11000', robuxAmount: 11000, priceBs: 117750, badge: '' }
 ];
 
-const playstationCatalogEntries = [
-  { id: 'ps-1', usdValue: 1, priceBs: 1384, badge: '' },
-  { id: 'ps-2', usdValue: 2, priceBs: 2581, badge: '' },
-  { id: 'ps-3', usdValue: 3, priceBs: 3788, badge: '' },
-  { id: 'ps-4', usdValue: 4, priceBs: 5015, badge: '' },
-  { id: 'ps-5', usdValue: 5, priceBs: 6135, badge: '' },
-  { id: 'ps-10', usdValue: 10, priceBs: 11585, badge: '', popular: true },
-  { id: 'ps-25', usdValue: 25, priceBs: 27785, badge: '' },
-  { id: 'ps-30', usdValue: 30, priceBs: 34640, badge: '' },
-  { id: 'ps-45', usdValue: 45, priceBs: 56140, badge: '' },
-  { id: 'ps-50', usdValue: 50, priceBs: 54000, badge: '', popular: true },
-  { id: 'ps-75', usdValue: 75, priceBs: 80850, badge: '' },
-  { id: 'ps-100', usdValue: 100, priceBs: 107700, badge: '' },
-  { id: 'ps-150', usdValue: 150, priceBs: 161300, badge: '' },
-  { id: 'ps-200', usdValue: 200, priceBs: 214900, badge: '' },
-  { id: 'ps-250', usdValue: 250, priceBs: 268500, badge: '' }
-];
-
 function formatThousands(num) {
   return String(num).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
@@ -62,31 +44,13 @@ const defaultRobloxProducts = robloxCatalogEntries.map(item => ({
   popular: Boolean(item.popular)
 }));
 
-const defaultPlayStationProducts = playstationCatalogEntries.map(item => ({
-  id: item.id,
-  title: `Gift Card PlayStation ${item.usdValue}`,
-  category: 'PlayStation',
-  subcategory: 'Gift Card PlayStation',
-  robuxAmount: 0,
-  usdValue: item.usdValue,
-  priceBs: item.priceBs,
-  price: Number((item.priceBs / DEFAULT_RATE).toFixed(2)),
-  stock: 99,
-  badge: item.badge,
-  rating: 5.0,
-  imageUrl: '',
-  description: 'Tarjeta de regalo digital (Gift Card) con código canjeable en PlayStation.',
-  deliveryTime: 'Código Digital Gift Card',
-  popular: Boolean(item.popular)
-}));
-
-const defaultProducts = [...defaultRobloxProducts, ...defaultPlayStationProducts];
+const defaultProducts = [...defaultRobloxProducts];
 
 async function seedDatabase() {
   const currentProducts = db.getProducts();
   const settings = db.getSettings();
 
-  // Seed or migrate starter catalog to the split Roblox + PlayStation catalog
+  // Seed or migrate starter catalog to Roblox Gift Cards only
   const isLegacyStarter =
     !currentProducts ||
     currentProducts.length === 0 ||
@@ -94,46 +58,85 @@ async function seedDatabase() {
 
   if (!settings.catalogV2Initialized) {
     if (isLegacyStarter) {
-      console.log('Seeding Roblox & PlayStation catalogs into database...');
+      console.log('Seeding Roblox Gift Cards catalog into database...');
       db.saveProducts(defaultProducts);
     } else {
-      const existingIds = new Set(currentProducts.map(p => p.id));
+      const cleaned = currentProducts.filter(
+        p => !(p.id && p.id.startsWith('ps-')) && !(p.category && p.category.toLowerCase() === 'playstation')
+      );
+      const existingIds = new Set(cleaned.map(p => p.id));
       const missingDefaults = defaultProducts.filter(p => !existingIds.has(p.id));
-      if (missingDefaults.length > 0) {
-        db.saveProducts([...currentProducts, ...missingDefaults]);
-      }
+      db.saveProducts([...cleaned, ...missingDefaults]);
     }
     db.updateSettings({
       giftCardsInitialized: true,
       catalogV2Initialized: true,
       robuxCatalogV3Initialized: true,
       giftCardV4Initialized: true,
-      rbx360Added: true
+      rbx360Added: true,
+      psRemovedV1: true,
+      comingSoonMode: true,
+      comingSoonV1Initialized: true
     });
+    await db.flush();
   } else if (!settings.giftCardV4Initialized) {
-    // Update default Roblox and PlayStation items to Gift Card branding & latest Bs prices
-    console.log('Updating Roblox & PlayStation catalogs to Gift Cards format...');
+    console.log('Updating Roblox catalog to Gift Cards format...');
     const customProducts = currentProducts.filter(
-      p => !(p.id && (p.id.startsWith('rbx-') || p.id.startsWith('ps-')))
+      p => !(p.id && (p.id.startsWith('rbx-') || p.id.startsWith('ps-'))) &&
+           !(p.category && p.category.toLowerCase() === 'playstation')
     );
     db.saveProducts([...defaultProducts, ...customProducts]);
-    db.updateSettings({ robuxCatalogV3Initialized: true, giftCardV4Initialized: true, rbx360Added: true });
-  } else if (!settings.rbx360Added) {
-    const has360 = currentProducts.some(p => p.id === 'rbx-360');
-    if (!has360) {
-      const rbx360 = defaultRobloxProducts.find(p => p.id === 'rbx-360');
-      if (rbx360) {
-        const nextList = [...currentProducts];
-        const idx300 = nextList.findIndex(p => p.id === 'rbx-300');
-        if (idx300 !== -1) {
-          nextList.splice(idx300 + 1, 0, rbx360);
-        } else {
-          nextList.unshift(rbx360);
+    db.updateSettings({
+      robuxCatalogV3Initialized: true,
+      giftCardV4Initialized: true,
+      rbx360Added: true,
+      psRemovedV1: true,
+      comingSoonMode: true,
+      comingSoonV1Initialized: true
+    });
+    await db.flush();
+  } else {
+    let changed = false;
+    let nextList = [...currentProducts];
+
+    if (!settings.rbx360Added) {
+      const has360 = nextList.some(p => p.id === 'rbx-360');
+      if (!has360) {
+        const rbx360 = defaultRobloxProducts.find(p => p.id === 'rbx-360');
+        if (rbx360) {
+          const idx300 = nextList.findIndex(p => p.id === 'rbx-300');
+          if (idx300 !== -1) {
+            nextList.splice(idx300 + 1, 0, rbx360);
+          } else {
+            nextList.unshift(rbx360);
+          }
+          changed = true;
         }
-        db.saveProducts(nextList);
       }
+      db.updateSettings({ rbx360Added: true });
+      changed = true;
     }
-    db.updateSettings({ rbx360Added: true });
+
+    if (!settings.psRemovedV1) {
+      const withoutPs = nextList.filter(
+        p => !(p.id && p.id.startsWith('ps-')) && !(p.category && p.category.toLowerCase() === 'playstation')
+      );
+      if (withoutPs.length !== nextList.length) {
+        nextList = withoutPs;
+      }
+      db.updateSettings({ psRemovedV1: true });
+      changed = true;
+    }
+
+    if (!settings.comingSoonV1Initialized) {
+      db.updateSettings({ comingSoonMode: true, comingSoonV1Initialized: true });
+      changed = true;
+    }
+
+    if (changed) {
+      db.saveProducts(nextList);
+      await db.flush();
+    }
   }
 
   // Seed default admin account if not existing

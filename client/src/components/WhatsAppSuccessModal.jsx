@@ -38,12 +38,8 @@ export default function WhatsAppSuccessModal({ orderData, onClose }) {
     : Number((totalAmountUsd * usdtRate).toFixed(2));
   const totalAmountBs = formatBs(rawTotalBs);
   const itemsText = orderData.items ? orderData.items.map(i => `${i.title} (x${i.quantity})`).join(', ') : 'Recarga de Saldo';
-  const hasPlayStation = orderData.items?.some(i => i.category?.toLowerCase() === 'playstation');
-  const hasRoblox = orderData.items?.some(i => i.category?.toLowerCase() !== 'playstation');
-  const accountFieldLabel = hasPlayStation && !hasRoblox ? 'Cuenta PlayStation' : 'Cuenta / Usuario';
-  const deliveryNote = hasPlayStation && !hasRoblox
-    ? 'directo a mi cuenta PlayStation'
-    : 'mediante Plus directo a mi cuenta';
+  const accountFieldLabel = 'Cuenta / Usuario';
+  const deliveryNote = 'en ROBUX SHOP';
 
   // Construct pre-filled WhatsApp Message (Bs only)
   const waText = encodeURIComponent(

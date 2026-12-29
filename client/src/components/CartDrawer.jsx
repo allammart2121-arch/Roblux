@@ -185,12 +185,11 @@ export default function CartDrawer({ onOrderCreated }) {
             <div style={{ textAlign: 'center', padding: '4rem 1rem', color: 'var(--text-muted)' }}>
               <ShoppingBag size={48} color="var(--text-dim)" style={{ marginBottom: '1rem' }} />
               <h3 style={{ fontSize: '1.1rem', color: '#FFF', marginBottom: '0.5rem' }}>Tu carrito está vacío</h3>
-              <p style={{ fontSize: '0.85rem' }}>Añade Gift Cards de Roblox o PlayStation para comenzar.</p>
+              <p style={{ fontSize: '0.85rem' }}>Añade Gift Cards de Roblox para comenzar.</p>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
               {cartItems.map(item => {
-                const isPsItem = item.product?.category?.toLowerCase() === 'playstation';
                 const itemTotalBsNum = getProductPriceBs(item.product, rateNum) * item.quantity;
                 const itemTotalBs = formatBs(itemTotalBsNum);
                 return (
@@ -199,7 +198,7 @@ export default function CartDrawer({ onOrderCreated }) {
                     data-price={itemTotalBsNum}
                     style={{
                       background: 'linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%)',
-                      border: isPsItem ? '1px solid rgba(59, 130, 246, 0.25)' : '1px solid rgba(255, 255, 255, 0.08)',
+                      border: '1px solid rgba(255, 255, 255, 0.08)',
                       borderRadius: '14px',
                       padding: '0.8rem',
                       display: 'flex',
@@ -212,19 +211,15 @@ export default function CartDrawer({ onOrderCreated }) {
                       width: '44px',
                       height: '44px',
                       borderRadius: '12px',
-                      background: isPsItem
-                        ? 'linear-gradient(135deg, #003087 0%, #0070D1 100%)'
-                        : 'linear-gradient(135deg, rgba(80, 118, 141, 0.25) 0%, rgba(56, 189, 248, 0.2) 100%)',
-                      border: isPsItem
-                        ? '1px solid rgba(147, 197, 253, 0.5)'
-                        : '1px solid rgba(56, 189, 248, 0.35)',
+                      background: 'linear-gradient(135deg, rgba(80, 118, 141, 0.25) 0%, rgba(56, 189, 248, 0.2) 100%)',
+                      border: '1px solid rgba(56, 189, 248, 0.35)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       flexShrink: 0
                     }}>
-                      <span style={{ fontSize: '0.84rem', fontWeight: 900, color: isPsItem ? '#FFF' : 'var(--primary)' }}>
-                        {isPsItem ? 'PS' : 'GC'}
+                      <span style={{ fontSize: '0.84rem', fontWeight: 900, color: 'var(--primary)' }}>
+                        GC
                       </span>
                     </div>
 
