@@ -79,7 +79,7 @@ async function handleResponse(response) {
 export const apiService = {
   // Site Public Settings
   async getSettings() {
-    const res = await fetch(`${API_BASE_URL}/settings`, { cache: 'no-store' });
+    const res = await fetch(`${API_BASE_URL}/settings?_t=${Date.now()}`, { cache: 'no-store' });
     return handleResponse(res);
   },
 
@@ -112,8 +112,8 @@ export const apiService = {
 
   // Products Catalog
   async getProducts(params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const res = await fetch(`${API_BASE_URL}/products?${query}`, { cache: 'no-store' });
+    const qs = new URLSearchParams({ ...params, _t: String(Date.now()) }).toString();
+    const res = await fetch(`${API_BASE_URL}/products?${qs}`, { cache: 'no-store' });
     return handleResponse(res);
   },
 

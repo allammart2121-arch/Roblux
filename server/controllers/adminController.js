@@ -195,6 +195,7 @@ exports.updateSettings = async (req, res, next) => {
     }
 
     const updated = db.updateSettings(newSettings);
+    await db.flush();
     return res.json({
       success: true,
       message: '¡Configuración y Ajustes guardados exitosamente!',
@@ -315,6 +316,7 @@ exports.createProduct = async (req, res, next) => {
     };
 
     db.addProduct(newProduct);
+    await db.flush();
 
     return res.status(201).json({
       success: true,
@@ -369,6 +371,7 @@ exports.updateProduct = async (req, res, next) => {
     }
 
     const updated = db.updateProduct(id, updates);
+    await db.flush();
 
     return res.json({
       success: true,
@@ -387,6 +390,7 @@ exports.deleteProduct = async (req, res, next) => {
     if (!deleted) {
       return res.status(404).json({ success: false, error: 'Producto no encontrado.' });
     }
+    await db.flush();
 
     return res.json({
       success: true,
@@ -444,6 +448,7 @@ exports.updateOrderStatus = async (req, res, next) => {
     if (!updatedOrder) {
       return res.status(404).json({ success: false, error: 'Orden no encontrada.' });
     }
+    await db.flush();
 
     return res.json({
       success: true,

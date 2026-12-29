@@ -64,9 +64,12 @@ export default function AdminDashboardPage() {
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
   const [inlineEdits, setInlineEdits] = useState({});
+  const inlineEditsRef = React.useRef({});
   const [savingInlineId, setSavingInlineId] = useState(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState({}); // { [id]: 'saving' | 'saved' }
   const autoSaveTimersRef = React.useRef({});
+  const activeEditingIdsRef = React.useRef(new Set());
+  const recentlySavedProductsRef = React.useRef({}); // { [id]: { product, at } }
   const [catalogFilter, setCatalogFilter] = useState('Roblox'); // 'Roblox' | 'PlayStation' | 'Todos'
 
   // User Balance adjustment state
@@ -396,23 +399,35 @@ export default function AdminDashboardPage() {
       }
 
       if (prodR.status === 'fulfilled' && prodR.value?.success) {
-        setProducts(prodR.value.products);
+        const now = Date.now();
+        const mergedProducts = prodR.value.products.map(serverProd => {
+          const recent = recentlySavedProductsRef.current[serverProd.id];
+          if (recent && now - recent.at < 8000) {
+            return recent.product;
+          }
+          return serverProd;
+        });
+
+        setProducts(mergedProducts);
         setInlineEdits(prev => {
           const next = { ...prev };
-          prodR.value.products.forEach(p => {
-            if (!next[p.id]) {
-              const rateFallback = parseFloat(localStorage.getItem('cached_usdt_rate') || '792') || 792;
-              const existingBs = p.priceBs && parseFloat(p.priceBs) > 0
-                ? p.priceBs
-                : Number(((parseFloat(p.price) || 0) * rateFallback).toFixed(2));
-              next[p.id] = {
-                robuxAmount: String(p.robuxAmount || ''),
-                usdValue: String(p.usdValue || ''),
-                priceBs: String(existingBs),
-                stock: String(p.stock)
-              };
+          const rateFallback = parseFloat(localStorage.getItem('cached_usdt_rate') || '792') || 792;
+          mergedProducts.forEach(p => {
+            const isBeingEdited = activeEditingIdsRef.current.has(p.id) || Boolean(autoSaveTimersRef.current[p.id]);
+            if (isBeingEdited && next[p.id]) {
+              return;
             }
+            const existingBs = p.priceBs && parseFloat(p.priceBs) > 0
+              ? p.priceBs
+              : Number(((parseFloat(p.price) || 0) * rateFallback).toFixed(2));
+            next[p.id] = {
+              robuxAmount: String(p.robuxAmount || ''),
+              usdValue: String(p.usdValue || ''),
+              priceBs: String(existingBs),
+              stock: String(p.stock)
+            };
           });
+          inlineEditsRef.current = next;
           return next;
         });
       }
@@ -518,7 +533,7 @@ export default function AdminDashboardPage() {
 
   // Auto-save Gift Card price / amount changes automatically (no Guardar button needed)
   const saveInlineProductNow = async (product, overrideEdits = null) => {
-    const edits = overrideEdits || inlineEdits[product.id];
+    const edits = overrideEdits || inlineEditsRef.current[product.id] || inlineEdits[product.id];
     if (!edits) return;
 
     const newPriceBs = parseFloat(edits.priceBs);
@@ -540,9 +555,11 @@ export default function AdminDashboardPage() {
       Number(currentBs) === Number(newPriceBs) &&
       (isPs ? Number(product.usdValue || 0) === targetUsd : Number(product.robuxAmount || 0) === targetRobux)
     ) {
+      activeEditingIdsRef.current.delete(product.id);
       return;
     }
 
+    activeEditingIdsRef.current.add(product.id);
     setAutoSaveStatus(prev => ({ ...prev, [product.id]: 'saving' }));
     try {
       const payload = {
@@ -553,11 +570,24 @@ export default function AdminDashboardPage() {
       };
       const res = await apiService.updateProduct(product.id, payload);
       if (res.success) {
-        if (res.product) {
-          setProducts(prev => prev.map(item => (item.id === product.id ? res.product : item)));
-        }
+        const savedProd = res.product || { ...product, ...payload };
+        recentlySavedProductsRef.current[product.id] = { product: savedProd, at: Date.now() };
+        setProducts(prev => prev.map(item => (item.id === product.id ? savedProd : item)));
+        setInlineEdits(prev => {
+          const next = {
+            ...prev,
+            [product.id]: {
+              robuxAmount: String(savedProd.robuxAmount || ''),
+              usdValue: String(savedProd.usdValue || ''),
+              priceBs: String(savedProd.priceBs),
+              stock: String(savedProd.stock)
+            }
+          };
+          inlineEditsRef.current = next;
+          return next;
+        });
         setAutoSaveStatus(prev => ({ ...prev, [product.id]: 'saved' }));
-        showToast(`✅ ${product.title} actualizado a ${formatBs(newPriceBs)}`);
+        showToast(`✅ ${savedProd.title} actualizado a ${formatBs(newPriceBs)}`);
         setTimeout(() => {
           setAutoSaveStatus(prev => {
             if (prev[product.id] !== 'saved') return prev;
@@ -579,15 +609,18 @@ export default function AdminDashboardPage() {
         return;
       }
       showToast(err.message || 'Error al actualizar el precio.', 'error');
+    } finally {
+      activeEditingIdsRef.current.delete(product.id);
     }
   };
 
   const handleInlineFieldChange = (product, field, value) => {
+    activeEditingIdsRef.current.add(product.id);
     const rateFallback = parseFloat(siteSettings.usdtRate) || 792;
     const baseBs = product.priceBs && parseFloat(product.priceBs) > 0
       ? product.priceBs
       : Number(((parseFloat(product.price) || 0) * rateFallback).toFixed(2));
-    const current = inlineEdits[product.id] || {
+    const current = inlineEditsRef.current[product.id] || inlineEdits[product.id] || {
       robuxAmount: String(product.robuxAmount || ''),
       usdValue: String(product.usdValue || ''),
       priceBs: String(baseBs),
@@ -595,10 +628,14 @@ export default function AdminDashboardPage() {
     };
     const nextEdits = { ...current, [field]: value };
 
-    setInlineEdits(prev => ({
-      ...prev,
-      [product.id]: nextEdits
-    }));
+    setInlineEdits(prev => {
+      const next = {
+        ...prev,
+        [product.id]: nextEdits
+      };
+      inlineEditsRef.current = next;
+      return next;
+    });
 
     if (autoSaveTimersRef.current[product.id]) {
       clearTimeout(autoSaveTimersRef.current[product.id]);
@@ -614,7 +651,7 @@ export default function AdminDashboardPage() {
       clearTimeout(autoSaveTimersRef.current[product.id]);
       delete autoSaveTimersRef.current[product.id];
     }
-    saveInlineProductNow(product);
+    saveInlineProductNow(product, inlineEditsRef.current[product.id]);
   };
 
   const handleToggleOutOfStock = async (product) => {

@@ -57,6 +57,7 @@ exports.register = async (req, res, next) => {
     };
 
     db.createUser(newUser);
+    await db.flush();
 
     const token = generateToken(newUser.id);
     const { passwordHash: _, ...safeUser } = newUser;

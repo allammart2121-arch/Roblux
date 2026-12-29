@@ -120,6 +120,7 @@ exports.createOrder = async (req, res, next) => {
     };
 
     db.createTransaction(tx);
+    await db.flush();
 
     // Fire-and-forget admin push alert (never blocks customer checkout)
     sendAdminOrderNotification(order, settings).catch(err => {

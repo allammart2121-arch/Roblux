@@ -160,18 +160,35 @@ class LocalDB {
     if (this.usePostgres && this.pool) {
       const snapshot = JSON.stringify(this.data);
       this._pgWriteChain = this._pgWriteChain
-        .then(() =>
-          this.pool.query(
-            `INSERT INTO robuxshop_store (store_key, store_value, updated_at)
-             VALUES ($1, $2::jsonb, NOW())
-             ON CONFLICT (store_key)
-             DO UPDATE SET store_value = EXCLUDED.store_value, updated_at = NOW()`,
-            ['main_db', snapshot]
-          )
-        )
+        .then(async () => {
+          try {
+            await this.pool.query(
+              `INSERT INTO robuxshop_store (store_key, store_value, updated_at)
+               VALUES ($1, $2::jsonb, NOW())
+               ON CONFLICT (store_key)
+               DO UPDATE SET store_value = EXCLUDED.store_value, updated_at = NOW()`,
+              ['main_db', snapshot]
+            );
+          } catch (firstErr) {
+            // Retry once on transient connection reset
+            await this.pool.query(
+              `INSERT INTO robuxshop_store (store_key, store_value, updated_at)
+               VALUES ($1, $2::jsonb, NOW())
+               ON CONFLICT (store_key)
+               DO UPDATE SET store_value = EXCLUDED.store_value, updated_at = NOW()`,
+              ['main_db', snapshot]
+            );
+          }
+        })
         .catch((error) => {
           console.error('Error syncing write to PostgreSQL:', error.message);
         });
+    }
+  }
+
+  async flush() {
+    if (this.usePostgres && this.pool) {
+      await this._pgWriteChain;
     }
   }
 
