@@ -1,0 +1,19 @@
+{
+  "short_name": "ROBUX Admin",
+  "name": "ROBUX SHOP - Panel Admin",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "type": "image/png",
+      "sizes": "192x192 512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "/admin",
+  "scope": "/",
+  "background_color": "#0B0E17",
+  "theme_color": "#0B0E17",
+  "display": "standalone",
+  "orientation": "portrait",
+  "description": "Panel de Administración y Notificaciones de Compras - ROBUX SHOP"
+}

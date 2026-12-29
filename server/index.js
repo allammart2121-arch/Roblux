@@ -92,6 +92,34 @@ app.post('/api/admin/transactions/review', adminController.reviewDeposit);
 const clientDistPath = path.resolve(__dirname, '..', 'client', 'dist');
 console.log(`📁 Rutas estáticas de cliente cargadas en: ${clientDistPath}`);
 
+// Always serve Service Worker & manifests without HTTP cache so Push listeners update immediately
+app.get('/sw.js', (req, res) => {
+  const swPath = path.join(clientDistPath, 'sw.js');
+  res.set({
+    'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+    'Pragma': 'no-cache',
+    'Expires': '0',
+    'Service-Worker-Allowed': '/',
+    'Content-Type': 'application/javascript; charset=utf-8'
+  });
+  if (fs.existsSync(swPath)) {
+    return res.sendFile(swPath);
+  }
+  return res.status(404).send('// sw.js not found');
+});
+
+app.get(['/manifest.json', '/admin-manifest.json'], (req, res) => {
+  const filePath = path.join(clientDistPath, path.basename(req.path));
+  res.set({
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
+    'Content-Type': 'application/manifest+json; charset=utf-8'
+  });
+  if (fs.existsSync(filePath)) {
+    return res.sendFile(filePath);
+  }
+  return res.status(404).json({ error: 'Manifest not found' });
+});
+
 app.use(express.static(clientDistPath));
 
 // Route 1: Exclusive Admin Portal (/admin)

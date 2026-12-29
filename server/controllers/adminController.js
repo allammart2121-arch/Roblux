@@ -1,6 +1,6 @@
 const { v4: uuidv4 } = require('uuid');
 const db = require('../models/db');
-const { sendAdminOrderNotification, getOrCreateVapidKeys } = require('../utils/adminNotifier');
+const { sendAdminOrderNotification, getOrCreateVapidKeys, getLastPushStatus } = require('../utils/adminNotifier');
 
 exports.getStats = async (req, res, next) => {
   try {
@@ -31,7 +31,11 @@ exports.getStats = async (req, res, next) => {
         pendingDepositsCount,
         pendingOrdersCount
       },
-      storage: db.getStorageInfo()
+      storage: db.getStorageInfo(),
+      pushStatus: {
+        subscribedCount: db.getPushSubscriptions().length,
+        lastPush: getLastPushStatus()
+      }
     });
   } catch (error) {
     next(error);
@@ -64,12 +68,16 @@ exports.getSettings = async (req, res, next) => {
 
 exports.getPushPublicKey = async (req, res, next) => {
   try {
-    const { publicKey } = getOrCreateVapidKeys();
+    const { publicKey, created } = getOrCreateVapidKeys();
+    if (created) {
+      await db.flush();
+    }
     const subs = db.getPushSubscriptions();
     return res.json({
       success: true,
       publicKey,
-      subscribedCount: subs.length
+      subscribedCount: subs.length,
+      lastPush: getLastPushStatus()
     });
   } catch (error) {
     next(error);
@@ -90,6 +98,7 @@ exports.subscribeAdminPush = async (req, res, next) => {
       ...subscription,
       userAgent: req.headers['user-agent'] || ''
     });
+    await db.flush();
 
     return res.json({
       success: true,
@@ -106,6 +115,7 @@ exports.unsubscribeAdminPush = async (req, res, next) => {
     const { endpoint } = req.body || {};
     if (endpoint) {
       db.removePushSubscription(endpoint);
+      await db.flush();
     }
     return res.json({
       success: true,
@@ -136,7 +146,8 @@ exports.testAdminNotification = async (req, res, next) => {
     if (!hasExternalChannel) {
       return res.status(400).json({
         success: false,
-        error: 'Activa primero "Notificaciones en 2do Plano" (o configura ntfy/Telegram) para recibir la prueba.'
+        error: 'Activa primero "Push en 2do Plano" (o configura ntfy/Telegram) para recibir la prueba.',
+        subscribedCount: 0
       });
     }
 
@@ -152,14 +163,19 @@ exports.testAdminNotification = async (req, res, next) => {
     if (!result.sent) {
       return res.status(400).json({
         success: false,
-        error: `No se pudo enviar la notificación de prueba (${result.errors.join(', ') || 'verifica los permisos'}).`
+        error: `No se pudo enviar la notificación de prueba (${result.errors.join(', ') || 'verifica los permisos'}).`,
+        errors: result.errors,
+        subscribedCount: result.subscribedCount
       });
     }
 
     return res.json({
       success: true,
       message: `✅ Notificación en 2do plano enviada por: ${result.channels.join(', ')}.`,
-      channels: result.channels
+      channels: result.channels,
+      errors: result.errors,
+      subscribedCount: result.subscribedCount,
+      lastPush: getLastPushStatus()
     });
   } catch (error) {
     next(error);

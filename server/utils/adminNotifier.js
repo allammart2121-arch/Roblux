@@ -1,6 +1,12 @@
 const webpush = require('web-push');
 const db = require('../models/db');
 
+let lastPushStatus = null;
+
+function getLastPushStatus() {
+  return lastPushStatus;
+}
+
 function formatBs(value) {
   const num = Number(value) || 0;
   const rounded = Number(num.toFixed(2));
@@ -17,7 +23,7 @@ function getOrCreateVapidKeys() {
   const envPrivate = process.env.VAPID_PRIVATE_KEY;
   if (envPublic && envPrivate) {
     webpush.setVapidDetails('mailto:admin@recargaroblox.com', envPublic, envPrivate);
-    return { publicKey: envPublic, privateKey: envPrivate };
+    return { publicKey: envPublic, privateKey: envPrivate, created: false };
   }
 
   const settings = db.getSettings();
@@ -29,7 +35,8 @@ function getOrCreateVapidKeys() {
     );
     return {
       publicKey: settings.vapidPublicKey,
-      privateKey: settings.vapidPrivateKey
+      privateKey: settings.vapidPrivateKey,
+      created: false
     };
   }
 
@@ -39,7 +46,7 @@ function getOrCreateVapidKeys() {
     vapidPrivateKey: generated.privateKey
   });
   webpush.setVapidDetails('mailto:admin@recargaroblox.com', generated.publicKey, generated.privateKey);
-  return generated;
+  return { ...generated, created: true };
 }
 
 async function sendWebPushToAdmins(payloadObj) {
@@ -48,9 +55,14 @@ async function sendWebPushToAdmins(payloadObj) {
     return { sentCount: 0, totalCount: 0, errors: [] };
   }
 
-  getOrCreateVapidKeys();
+  const vapid = getOrCreateVapidKeys();
+  if (vapid.created) {
+    await db.flush().catch(() => {});
+  }
+
   const payloadStr = JSON.stringify(payloadObj);
   let sentCount = 0;
+  let removedAny = false;
   const errors = [];
 
   await Promise.all(
@@ -69,18 +81,25 @@ async function sendWebPushToAdmins(payloadObj) {
       } catch (err) {
         if (err && (err.statusCode === 404 || err.statusCode === 410)) {
           db.removePushSubscription(sub.endpoint);
+          removedAny = true;
         }
-        errors.push(`webpush(${err?.statusCode || 'err'}): ${err?.message || 'failed'}`);
+        const detail = err?.body ? ` - ${String(err.body).slice(0, 120)}` : '';
+        errors.push(`webpush(${err?.statusCode || 'err'}): ${err?.message || 'failed'}${detail}`);
       }
     })
   );
 
+  if (removedAny) {
+    await db.flush().catch(() => {});
+  }
+
   return { sentCount, totalCount: subscriptions.length, errors };
 }
 
-async function sendAdminOrderNotification(order, settings = {}) {
-  if (!settings || settings.adminNotificationsEnabled === false) {
-    return { sent: false, channels: [], errors: [] };
+async function sendAdminOrderNotification(order, settingsOverride = null) {
+  const settings = settingsOverride || db.getSettings() || {};
+  if (settings.adminNotificationsEnabled === false) {
+    return { sent: false, channels: [], errors: ['Notificaciones desactivadas en ajustes.'] };
   }
 
   const itemsSummary = (order.items || [])
@@ -91,6 +110,8 @@ async function sendAdminOrderNotification(order, settings = {}) {
   const customer = order.customerUsername || 'Cliente';
 
   const title = `🔔 Nueva compra en ROBUX SHOP (${order.id})`;
+  // HTTP headers (like ntfy Title) MUST be ISO-8859-1 / ASCII safe (no 4-byte emoji)
+  const asciiHeaderTitle = `Nueva compra en ROBUX SHOP (${order.id})`;
   const shortBody = `${customer} • ${itemsSummary} • ${totalBsFormatted} • Ref: ${ref}`;
   const fullMessage =
     `Factura: ${order.id}\n` +
@@ -130,7 +151,7 @@ async function sendAdminOrderNotification(order, settings = {}) {
       const res = await fetch(`https://ntfy.sh/${safeTopic}`, {
         method: 'POST',
         headers: {
-          'Title': title,
+          'Title': asciiHeaderTitle,
           'Priority': 'high',
           'Tags': 'bell,moneybag'
         },
@@ -179,11 +200,34 @@ async function sendAdminOrderNotification(order, settings = {}) {
     }
   }
 
-  return { sent: channels.length > 0, channels, errors };
+  const result = {
+    sent: channels.length > 0,
+    channels,
+    errors,
+    subscribedCount: db.getPushSubscriptions().length
+  };
+
+  lastPushStatus = {
+    at: new Date().toISOString(),
+    orderId: order.id,
+    sent: result.sent,
+    channels: result.channels,
+    errors: result.errors,
+    subscribedCount: result.subscribedCount
+  };
+
+  if (result.sent) {
+    console.log(`🔔 [AdminNotifier] Notificación enviada para ${order.id} via: ${channels.join(', ')}`);
+  } else {
+    console.warn(`⚠️ [AdminNotifier] Sin envío para ${order.id}. Subs=${result.subscribedCount}. Errores=${errors.join(' | ') || 'ninguno'}`);
+  }
+
+  return result;
 }
 
 module.exports = {
   getOrCreateVapidKeys,
+  getLastPushStatus,
   sendWebPushToAdmins,
   sendAdminOrderNotification,
   formatBs

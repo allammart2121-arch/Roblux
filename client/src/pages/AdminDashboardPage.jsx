@@ -55,6 +55,10 @@ export default function AdminDashboardPage() {
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushDevicesCount, setPushDevicesCount] = useState(0);
   const [subscribingPush, setSubscribingPush] = useState(false);
+  const [swActive, setSwActive] = useState(false);
+  const [lastPushInfo, setLastPushInfo] = useState(null);
+  const subscribingPushRef = React.useRef(false);
+  const audioCtxRef = React.useRef(null);
 
   // Quick rate editor state (for summary tab widget)
   const [quickRate, setQuickRate] = useState(localStorage.getItem('cached_usdt_rate') || '792.00');
@@ -82,68 +86,92 @@ export default function AdminDashboardPage() {
   const [deliveringOrderId, setDeliveringOrderId] = useState(null);
   const seenPendingOrderIdsRef = React.useRef(null);
 
-  const playAlertSound = () => {
+  const unlockAudioContext = () => {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      if (!AudioCtx) return null;
+      if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+        audioCtxRef.current = new AudioCtx();
+      }
+      if (audioCtxRef.current.state === 'suspended') {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+      return audioCtxRef.current;
+    } catch {
+      return null;
+    }
+  };
+
+  const playAlertSound = () => {
+    try {
+      const ctx = unlockAudioContext();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
       const now = ctx.currentTime;
 
       const osc1 = ctx.createOscillator();
       const gain1 = ctx.createGain();
       osc1.type = 'sine';
       osc1.frequency.setValueAtTime(880, now);
-      gain1.gain.setValueAtTime(0.18, now);
-      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      gain1.gain.setValueAtTime(0.22, now);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
       osc1.connect(gain1);
       gain1.connect(ctx.destination);
       osc1.start(now);
-      osc1.stop(now + 0.22);
+      osc1.stop(now + 0.24);
 
       const osc2 = ctx.createOscillator();
       const gain2 = ctx.createGain();
       osc2.type = 'sine';
       osc2.frequency.setValueAtTime(1174.66, now + 0.16);
-      gain2.gain.setValueAtTime(0.22, now + 0.16);
-      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+      gain2.gain.setValueAtTime(0.26, now + 0.16);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
       osc2.connect(gain2);
       gain2.connect(ctx.destination);
       osc2.start(now + 0.16);
-      osc2.stop(now + 0.5);
+      osc2.stop(now + 0.55);
     } catch {
       // Ignore audio errors if blocked before user gesture
     }
   };
 
-  const triggerDeviceNotification = async (title, body) => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return;
-    if (window.Notification.permission !== 'granted') return;
+  const triggerDeviceNotification = async (title, body, tag = `robuxshop-order-${Date.now()}`) => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return false;
+    if (window.Notification.permission !== 'granted') return false;
 
     try {
       if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.getRegistration();
+        const reg = (await navigator.serviceWorker.ready.catch(() => null))
+          || (await navigator.serviceWorker.getRegistration('/'));
         if (reg && reg.showNotification) {
           await reg.showNotification(title, {
             body,
             icon: '/logo.png',
             badge: '/logo.png',
-            tag: 'robuxshop-new-order',
-            renotify: true
+            vibrate: [250, 100, 250],
+            requireInteraction: true,
+            tag,
+            renotify: true,
+            data: { url: '/admin' }
           });
-          return;
+          return true;
         }
       }
       const n = new window.Notification(title, {
         body,
-        icon: '/logo.png'
+        icon: '/logo.png',
+        tag
       });
       n.onclick = () => {
         window.focus();
         setActiveTab('orders');
         n.close();
       };
+      return true;
     } catch {
-      // Fallback ignored
+      return false;
     }
   };
 
@@ -161,23 +189,28 @@ export default function AdminDashboardPage() {
   const syncBackgroundPushSubscription = async (silent = false) => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
       if (!silent) {
-        showToast('Este navegador no soporta Push en 2do plano. En iPhone añade la web a tu Pantalla de Inicio primero.', 'error');
+        showToast('Este navegador no soporta Push en 2do plano. En iPhone añade el Panel Admin a tu Pantalla de Inicio primero.', 'error');
       }
       return false;
     }
 
+    if (subscribingPushRef.current) return false;
+    subscribingPushRef.current = true;
     setSubscribingPush(true);
     try {
-      const reg = await navigator.serviceWorker.register('/sw.js');
-      await navigator.serviceWorker.ready;
+      const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
+      await reg.update().catch(() => {});
+      const readyReg = await navigator.serviceWorker.ready;
+      setSwActive(Boolean(readyReg && readyReg.active));
 
       const keyRes = await apiService.getAdminPushPublicKey();
       if (!keyRes.success || !keyRes.publicKey) {
         throw new Error('No se pudo obtener la clave VAPID del servidor.');
       }
       setPushDevicesCount(keyRes.subscribedCount || 0);
+      if (keyRes.lastPush) setLastPushInfo(keyRes.lastPush);
 
-      let sub = await reg.pushManager.getSubscription();
+      let sub = await readyReg.pushManager.getSubscription();
       const targetKeyBytes = urlBase64ToUint8Array(keyRes.publicKey);
       if (sub && sub.options && sub.options.applicationServerKey) {
         const existingBytes = new Uint8Array(sub.options.applicationServerKey);
@@ -190,7 +223,7 @@ export default function AdminDashboardPage() {
         }
       }
       if (!sub) {
-        sub = await reg.pushManager.subscribe({
+        sub = await readyReg.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: targetKeyBytes
         });
@@ -208,11 +241,13 @@ export default function AdminDashboardPage() {
       return false;
     } catch (err) {
       console.error('Push subscription error:', err);
+      setPushSubscribed(false);
       if (!silent) {
         showToast(err.message || 'No se pudo activar el Push en 2do plano.', 'error');
       }
       return false;
     } finally {
+      subscribingPushRef.current = false;
       setSubscribingPush(false);
     }
   };
@@ -223,14 +258,29 @@ export default function AdminDashboardPage() {
       return;
     }
     try {
+      unlockAudioContext();
       const perm = await window.Notification.requestPermission();
       setNotifPermission(perm);
       if (perm === 'granted') {
         playAlertSound();
         const subscribed = await syncBackgroundPushSubscription(false);
         if (subscribed) {
-          // Send a real server-side push test right away
-          apiService.testAdminNotification().catch(() => {});
+          setTestingNotification(true);
+          try {
+            const testRes = await apiService.testAdminNotification();
+            if (testRes.lastPush) setLastPushInfo(testRes.lastPush);
+            if (testRes.success) {
+              showToast(testRes.message);
+            }
+          } catch (pushErr) {
+            showToast(`Push suscrito, pero el envío de prueba falló: ${pushErr.message}`, 'error');
+            await triggerDeviceNotification(
+              '🔔 Notificaciones Locales Activas — ROBUX SHOP',
+              'Tu dispositivo recibió el aviso local. Revisa los permisos de notificaciones del navegador.'
+            );
+          } finally {
+            setTestingNotification(false);
+          }
         } else {
           await triggerDeviceNotification(
             '🔔 Notificaciones Activadas — ROBUX SHOP',
@@ -238,7 +288,7 @@ export default function AdminDashboardPage() {
           );
         }
       } else if (perm === 'denied') {
-        showToast('Permiso bloqueado. Activa las notificaciones en la configuración de tu navegador.', 'error');
+        showToast('Permiso bloqueado. Activa las notificaciones para este sitio en la configuración de tu navegador.', 'error');
       }
     } catch {
       showToast('No se pudo solicitar el permiso de notificaciones.', 'error');
@@ -248,7 +298,8 @@ export default function AdminDashboardPage() {
   const handleDisableBackgroundPush = async () => {
     try {
       if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.getRegistration();
+        const reg = (await navigator.serviceWorker.ready.catch(() => null))
+          || (await navigator.serviceWorker.getRegistration('/'));
         if (reg) {
           const sub = await reg.pushManager.getSubscription();
           if (sub) {
@@ -258,6 +309,7 @@ export default function AdminDashboardPage() {
         }
       }
       setPushSubscribed(false);
+      setPushDevicesCount(prev => Math.max(0, prev - 1));
       showToast('Notificaciones en 2do plano desactivadas en este dispositivo.');
     } catch {
       showToast('No se pudo desactivar la suscripción.', 'error');
@@ -275,38 +327,75 @@ export default function AdminDashboardPage() {
     }
   };
 
-  const handleTestLocalAlert = async () => {
+  const handleTestLocalOnly = async () => {
+    unlockAudioContext();
     if (soundAlertsEnabled) playAlertSound();
-    if (pushSubscribed) {
-      setTestingNotification(true);
-      try {
-        const res = await apiService.testAdminNotification();
-        if (res.success) {
-          showToast(res.message);
-        }
-      } catch (err) {
-        showToast(err.message || 'Error al enviar push de prueba.', 'error');
-      } finally {
-        setTestingNotification(false);
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      showToast('Este navegador no soporta avisos nativos.', 'error');
+      return;
+    }
+    if (window.Notification.permission !== 'granted') {
+      const perm = await window.Notification.requestPermission();
+      setNotifPermission(perm);
+      if (perm !== 'granted') {
+        showToast('Permiso de notificaciones bloqueado en el navegador.', 'error');
+        return;
       }
-    } else if (notifPermission === 'granted') {
-      const ok = await syncBackgroundPushSubscription(false);
-      if (ok) {
-        apiService.testAdminNotification().catch(() => {});
-      }
+    }
+    const ok = await triggerDeviceNotification(
+      '🔔 Prueba Local — ROBUX SHOP',
+      'Si ves este aviso y escuchaste el sonido, tu dispositivo SÍ muestra notificaciones correctamente.'
+    );
+    if (ok) {
+      showToast('✅ Aviso local enviado al dispositivo.');
     } else {
+      showToast('No se pudo mostrar el aviso local. Revisa "No Molestar" o permisos del navegador.', 'error');
+    }
+  };
+
+  const handleTestLocalAlert = async () => {
+    unlockAudioContext();
+    if (soundAlertsEnabled) playAlertSound();
+    if (notifPermission !== 'granted') {
       await handleEnableBrowserNotifications();
+      return;
+    }
+
+    // Always ensure this device is synced with server before testing push
+    const ok = await syncBackgroundPushSubscription(true);
+    if (!ok && !pushSubscribed) {
+      showToast('No se pudo sincronizar la suscripción push. Revisa los permisos o usa ntfy abajo.', 'error');
+      return;
+    }
+
+    setTestingNotification(true);
+    try {
+      const res = await apiService.testAdminNotification();
+      if (res.lastPush) setLastPushInfo(res.lastPush);
+      if (res.subscribedCount !== undefined) setPushDevicesCount(res.subscribedCount);
+      if (res.success) {
+        showToast(res.message);
+      }
+    } catch (err) {
+      showToast(err.message || 'Error al enviar push de prueba.', 'error');
+    } finally {
+      setTestingNotification(false);
     }
   };
 
   const handleTestExternalNotification = async () => {
     setTestingNotification(true);
     try {
-      const res = await apiService.testAdminNotification({
-        ntfyTopic: siteSettings.ntfyTopic,
-        telegramBotToken: siteSettings.telegramBotToken,
-        telegramChatId: siteSettings.telegramChatId
-      });
+      const payload = {
+        adminNotificationsEnabled: true,
+        ntfyTopic: siteSettings.ntfyTopic || '',
+        telegramBotToken: siteSettings.telegramBotToken || '',
+        telegramChatId: siteSettings.telegramChatId || ''
+      };
+      // Auto-save external notification channels so real orders use them right away
+      await apiService.updateAdminSettings(payload).catch(() => {});
+      const res = await apiService.testAdminNotification(payload);
+      if (res.lastPush) setLastPushInfo(res.lastPush);
       if (res.success) {
         showToast(res.message);
       }
@@ -319,13 +408,42 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     fetchAdminData(true);
+
+    // Unlock audio context on first touch/click so background polling alerts always chime
+    const onFirstGesture = () => unlockAudioContext();
+    window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+    window.addEventListener('keydown', onFirstGesture, { passive: true });
+
+    // Listen to Service Worker messages when a real background push arrives while /admin is open
+    const onSwMessage = (event) => {
+      const msg = event.data || {};
+      if (msg.type === 'NEW_ORDER_PUSH') {
+        if (localStorage.getItem('admin_sound_alerts') !== 'false') {
+          playAlertSound();
+        }
+        fetchAdminData(false);
+      } else if (msg.type === 'OPEN_ORDERS_TAB') {
+        setActiveTab('orders');
+        fetchAdminData(false);
+      }
+    };
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', onSwMessage);
+      navigator.serviceWorker.ready
+        .then((reg) => setSwActive(Boolean(reg && reg.active)))
+        .catch(() => {});
+    }
+
     // Check/sync existing background Push subscription silently if permission already granted
     if (typeof window !== 'undefined' && 'Notification' in window && window.Notification.permission === 'granted') {
       syncBackgroundPushSubscription(true);
     } else {
       apiService.getAdminPushPublicKey()
         .then(res => {
-          if (res.success) setPushDevicesCount(res.subscribedCount || 0);
+          if (res.success) {
+            setPushDevicesCount(res.subscribedCount || 0);
+            if (res.lastPush) setLastPushInfo(res.lastPush);
+          }
         })
         .catch(() => {});
     }
@@ -339,6 +457,11 @@ export default function AdminDashboardPage() {
     return () => {
       clearInterval(interval);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', onSwMessage);
+      }
     };
   }, []);
 
@@ -381,6 +504,23 @@ export default function AdminDashboardPage() {
         setStats(statsR.value.stats);
         if (statsR.value.storage) {
           setStorageInfo(statsR.value.storage);
+        }
+        if (statsR.value.pushStatus) {
+          const serverSubs = statsR.value.pushStatus.subscribedCount || 0;
+          setPushDevicesCount(serverSubs);
+          if (statsR.value.pushStatus.lastPush) {
+            setLastPushInfo(statsR.value.pushStatus.lastPush);
+          }
+          // Auto-heal after Render restart: if browser permission is granted but server lost subscriptions, re-subscribe!
+          if (
+            serverSubs === 0 &&
+            typeof window !== 'undefined' &&
+            'Notification' in window &&
+            window.Notification.permission === 'granted' &&
+            !subscribingPushRef.current
+          ) {
+            syncBackgroundPushSubscription(true);
+          }
         }
       }
 
@@ -450,7 +590,8 @@ export default function AdminDashboardPage() {
             }
             triggerDeviceNotification(
               `🔔 Nueva compra en ROBUX SHOP (${latest.id})`,
-              `${latest.customerUsername || 'Cliente'} • ${itemsSummary} • ${bsText} • Ref: ${refText}`
+              `${latest.customerUsername || 'Cliente'} • ${itemsSummary} • ${bsText} • Ref: ${refText}`,
+              `robuxshop-order-${latest.id}`
             );
             showToast(`🔔 ¡Nueva compra (${latest.id}) por ${bsText}! Ref: ${refText}`);
           }
@@ -1305,8 +1446,45 @@ export default function AdminDashboardPage() {
                 <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.75rem', lineHeight: 1.45 }}>
                   Al activarlas, tu teléfono o PC recibirá una notificación push nativa en <strong>2do plano</strong> apenas un cliente pague, incluso si cerraste la página. Al tocar la notificación se abrirá directo tu Panel Admin para colocar el PIN.
                   <br />
-                  <span style={{ color: '#93C5FD' }}>Dispositivos suscritos actualmente: <strong>{pushDevicesCount}</strong> • En iPhone: añade la web a tu Pantalla de Inicio primero.</span>
+                  <span style={{ color: '#93C5FD' }}>En iPhone: toca Compartir → "Agregar a inicio" desde <strong>/admin</strong> y ábrelo desde ese ícono para activar Push.</span>
                 </p>
+
+                {/* Live Push Diagnostics */}
+                <div style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '0.45rem',
+                  marginBottom: '0.8rem',
+                  fontSize: '0.74rem'
+                }}>
+                  <span className={`badge ${notifPermission === 'granted' ? 'badge-green' : notifPermission === 'denied' ? 'badge-red' : 'badge-gold'}`}>
+                    Permiso: {notifPermission === 'granted' ? 'Concedido' : notifPermission === 'denied' ? 'Bloqueado' : 'Pendiente'}
+                  </span>
+                  <span className={`badge ${swActive ? 'badge-green' : 'badge-gold'}`}>
+                    Service Worker: {swActive ? 'Activo' : 'Cargando'}
+                  </span>
+                  <span className={`badge ${pushDevicesCount > 0 ? 'badge-green' : 'badge-red'}`}>
+                    Dispositivos en servidor: {pushDevicesCount}
+                  </span>
+                </div>
+
+                {lastPushInfo && (
+                  <div style={{
+                    fontSize: '0.74rem',
+                    padding: '0.5rem 0.7rem',
+                    borderRadius: '8px',
+                    marginBottom: '0.75rem',
+                    background: lastPushInfo.sent ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+                    border: lastPushInfo.sent ? '1px solid rgba(34, 197, 94, 0.35)' : '1px solid rgba(239, 68, 68, 0.35)',
+                    color: lastPushInfo.sent ? '#86EFAC' : '#FCA5A5'
+                  }}>
+                    Último envío ({lastPushInfo.orderId} • {new Date(lastPushInfo.at).toLocaleTimeString()}):{' '}
+                    {lastPushInfo.sent
+                      ? `Enviado por ${lastPushInfo.channels.join(', ')}`
+                      : `Falló — ${(lastPushInfo.errors || []).join(' | ') || 'sin canales activos'}`}
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
                   <button
                     type="button"
@@ -1318,7 +1496,7 @@ export default function AdminDashboardPage() {
                     {subscribingPush
                       ? 'Suscribiendo...'
                       : pushSubscribed
-                        ? 'Push 2do Plano Activo ✓'
+                        ? 'Re-sincronizar Push 2do Plano ✓'
                         : 'Activar Push en 2do Plano'}
                   </button>
 
@@ -1329,6 +1507,14 @@ export default function AdminDashboardPage() {
                     className="btn btn-sm btn-gold"
                   >
                     <Send size={14} /> {testingNotification ? 'Enviando...' : 'Probar Push 2do Plano'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleTestLocalOnly}
+                    className="btn btn-sm btn-outline"
+                  >
+                    <Bell size={14} /> Probar Aviso Local
                   </button>
 
                   {pushSubscribed && (
